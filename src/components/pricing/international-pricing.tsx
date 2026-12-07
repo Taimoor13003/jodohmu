@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BadgeCheck,
   BookOpen,
+  CalendarClock,
   Check,
   ChevronDown,
   Fingerprint,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { localizeHref, siteUrl, type Lang } from "@/lib/i18n-routes";
+import { formatUsd, internationalPrices } from "@/lib/international-prices";
 
 const phoneHref = "tel:+628138858595";
 const whatsappBase = "https://wa.me/628138858595";
@@ -48,7 +50,17 @@ const copy = {
     heroNote: "The first conversation is free. We speak English, Arabic and Bahasa Indonesia.",
     heroImageAlt: "An international client meeting a potential spouse and her parents in Indonesia",
     heroChecks: ["Both sides verified", "Every introduction guided", "Family involved when it matters"],
-    heroFrom: "From $1,200",
+    heroFrom: (price: string, promo: boolean) => (promo ? `From ${price} · until 31 Dec` : `From ${price}`),
+    stripText: (save: string) => `Save ${save}: keep today's price until 31 December`,
+    daysLeft: (n: number) => (n === 1 ? "Last day" : `${n} days left`),
+    save: (amount: string) => `Save ${amount}`,
+    nowLabel: "until 31 Dec",
+    lockNote: "Today's price stays as long as the remaining payments follow the normal schedule.",
+    changeLabel: "Price update",
+    changeTitle: "New prices from 1 January 2027",
+    changeBody: (safar: string, amanah: string) => `Safar becomes ${safar} and Amanah ${amanah}. Pay your 20% deposit by 31 December 2026 to keep today's price.`,
+    changeCta: "Keep today's price",
+    changeWhatsapp: "Hello, I'd like to keep the current international package price before 1 January. Could we schedule a call?",
     trust: [
       { title: "Human matchmakers", desc: "A real person handles your case, not an algorithm." },
       { title: "Both sides verified", desc: "Identity, intent and background are checked." },
@@ -124,6 +136,7 @@ const copy = {
     cta: "Schedule a Call",
     paymentTitle: "Flexible payment.",
     paymentBody: "A minimum 20% payment confirms your place. The rest is paid in stages as your journey moves forward.",
+    extrasNote: "Some situations carry an additional fee: if you are already married, if your case has complex family or legal circumstances, or if you need an interpreter. We confirm the exact amount on your consultation call, before you pay anything.",
     customTitle: "Need something different?",
     customBody: "For two foreign nationals, or needs that don't fit either package, we can design a custom plan.",
     askTeam: "Ask our team",
@@ -168,7 +181,17 @@ const copy = {
     heroNote: "Percakapan pertama gratis. Kami melayani dalam bahasa Inggris, Arab, dan Indonesia.",
     heroImageAlt: "Klien internasional bertemu calon pasangan dan orang tuanya di Indonesia",
     heroChecks: ["Kedua pihak diverifikasi", "Setiap perkenalan dipandu", "Keluarga dilibatkan saat waktunya tepat"],
-    heroFrom: "Mulai $1,200",
+    heroFrom: (price: string, promo: boolean) => (promo ? `Mulai ${price} · s.d. 31 Des` : `Mulai ${price}`),
+    stripText: (save: string) => `Hemat ${save}: kunci harga saat ini sampai 31 Desember`,
+    daysLeft: (n: number) => (n === 1 ? "Hari terakhir" : `${n} hari lagi`),
+    save: (amount: string) => `Hemat ${amount}`,
+    nowLabel: "s.d. 31 Des",
+    lockNote: "Harga saat ini berlaku selama pembayaran berikutnya mengikuti jadwal normal.",
+    changeLabel: "Perubahan harga",
+    changeTitle: "Harga baru mulai 1 Januari 2027",
+    changeBody: (safar: string, amanah: string) => `Safar menjadi ${safar} dan Amanah ${amanah}. Bayar uang muka 20% paling lambat 31 Desember 2026 untuk mengunci harga saat ini.`,
+    changeCta: "Kunci harga saat ini",
+    changeWhatsapp: "Halo, saya ingin mengunci harga paket internasional saat ini sebelum 1 Januari. Bisakah kita menjadwalkan panggilan?",
     trust: [
       { title: "Matchmaker manusia", desc: "Orang sungguhan menangani kasus Anda, bukan algoritma." },
       { title: "Kedua pihak diverifikasi", desc: "Identitas, niat, dan latar belakang diperiksa." },
@@ -244,6 +267,7 @@ const copy = {
     cta: "Jadwalkan Panggilan",
     paymentTitle: "Pembayaran fleksibel.",
     paymentBody: "Pembayaran minimal 20% mengamankan tempat Anda. Sisanya dibayar bertahap seiring perjalanan Anda berjalan.",
+    extrasNote: "Beberapa kondisi dikenakan biaya tambahan: jika Anda sudah menikah, jika kasus Anda melibatkan kondisi keluarga atau hukum yang kompleks, atau jika Anda membutuhkan penerjemah. Jumlah pastinya kami sampaikan saat sesi konsultasi, sebelum Anda membayar apa pun.",
     customTitle: "Butuh yang berbeda?",
     customBody: "Untuk dua warga negara asing, atau kebutuhan yang tidak cocok dengan kedua paket, kami bisa merancang rencana khusus.",
     askTeam: "Tanya tim kami",
@@ -278,10 +302,7 @@ const copy = {
   },
 };
 
-const packageSchema = {
-  safar: { price: 1200, months: 6 },
-  amanah: { price: 3000, months: 12 },
-};
+const packageMonths = { safar: 6, amanah: 12 };
 
 export const internationalShareImage = (alt: string) => ({
   url: `${siteUrl}/images/blog/international-marriage-indonesia-hero.png`,
@@ -311,9 +332,9 @@ export function internationalPricingSchema(lang: Lang) {
           "@type": "Offer",
           name: key === "safar" ? "Safar" : "Amanah",
           description: (key === "safar" ? c.safar : c.amanah).join("; "),
-          price: packageSchema[key].price,
+          price: internationalPrices().current[key],
           priceCurrency: "USD",
-          eligibleDuration: { "@type": "QuantitativeValue", value: packageSchema[key].months, unitCode: "MON" },
+          eligibleDuration: { "@type": "QuantitativeValue", value: packageMonths[key], unitCode: "MON" },
           availability: "https://schema.org/InStock",
           url: `${pageUrl}#packages`,
         })),
@@ -343,13 +364,31 @@ export function InternationalPricing({ lang }: { lang: Lang }) {
   const whatsappHref = `${whatsappBase}?text=${encodeURIComponent(c.whatsapp)}`;
   const packageHref = (name: string) => `${whatsappBase}?text=${encodeURIComponent(c.packageWhatsapp(name))}`;
 
+  const { current, upcoming, daysLeft } = internationalPrices();
+  const changeHref = `${whatsappBase}?text=${encodeURIComponent(c.changeWhatsapp)}`;
   const packages = [
-    { name: "Safar", key: "safar", price: "$1,200", months: 6, tagline: c.safarTagline, features: c.safar, excluded: c.safarExcluded, popular: false },
-    { name: "Amanah", key: "amanah", price: "$3,000", months: 12, tagline: c.amanahTagline, features: c.amanah, excluded: c.amanahExcluded, popular: true },
+    { name: "Safar", key: "safar", price: formatUsd(current.safar), next: upcoming && formatUsd(upcoming.safar), saveAmount: upcoming && formatUsd(upcoming.safar - current.safar), months: 6, tagline: c.safarTagline, features: c.safar, excluded: c.safarExcluded, popular: false },
+    { name: "Amanah", key: "amanah", price: formatUsd(current.amanah), next: upcoming && formatUsd(upcoming.amanah), saveAmount: upcoming && formatUsd(upcoming.amanah - current.amanah), months: 12, tagline: c.amanahTagline, features: c.amanah, excluded: c.amanahExcluded, popular: true },
   ];
 
   return (
     <div className="pricing-fonts">
+      {upcoming && (
+        <a
+          href={changeHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-wa-source="intl_price_strip"
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-gradient-to-r from-[#d92f63] to-[#356fd4] px-4 py-2.5 text-center text-sm font-bold text-white transition hover:opacity-95"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CalendarClock className="h-4 w-4" />
+            {c.stripText(formatUsd(upcoming.safar - current.safar))}
+          </span>
+          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-[0.12em]">{c.daysLeft(daysLeft)}</span>
+          <span className="underline underline-offset-2">{c.changeCta} →</span>
+        </a>
+      )}
       <div className="overflow-hidden bg-[#fffdfd] text-[#101f4d]">
         <section className="relative isolate border-b border-[#dce7ff] bg-[linear-gradient(125deg,#fff5f8_0%,#ffffff_46%,#edf5ff_100%)] py-16 sm:py-24">
           <div className="absolute -left-24 top-8 -z-10 h-72 w-72 rounded-full bg-[#ff8fb1]/20 blur-3xl" />
@@ -397,7 +436,7 @@ export function InternationalPricing({ lang }: { lang: Lang }) {
                   sizes="(min-width: 1024px) 560px, 100vw"
                   className="aspect-[4/3] w-full object-cover object-[30%_center]"
                 />
-                <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-extrabold text-[#2359b9] shadow-sm backdrop-blur">{c.heroFrom}</span>
+                <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-extrabold text-[#2359b9] shadow-sm backdrop-blur">{c.heroFrom(formatUsd(current.safar), !!upcoming)}</span>
               </div>
               <div className="absolute -bottom-2 left-4 right-4 rounded-2xl border border-white/80 bg-white/95 p-4 shadow-[0_18px_45px_rgba(24,51,111,.16)] backdrop-blur sm:left-auto sm:right-[-1rem] sm:w-72 lg:-bottom-8">
                 <ul className="space-y-2.5">
@@ -581,6 +620,28 @@ export function InternationalPricing({ lang }: { lang: Lang }) {
               <p className="mt-5 text-base leading-7 text-[#65718a]">{c.packagesIntro}</p>
             </div>
 
+            {upcoming && (
+              <div className="mx-auto mt-10 flex max-w-5xl flex-col gap-4 rounded-2xl border border-[#f3b8ca] bg-[linear-gradient(120deg,#fff0f5_0%,#ffffff_55%,#edf4ff_100%)] p-5 shadow-[0_12px_35px_rgba(217,47,99,.10)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                <div className="flex gap-4">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-[#d72d62] shadow-sm">
+                    <CalendarClock className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#c62d5c]">{c.changeLabel}</p>
+                    <p className="mt-1 text-lg font-extrabold text-[#102457]">{c.changeTitle}</p>
+                    <p className="mt-1 text-sm leading-6 text-[#53617d]">{c.changeBody(formatUsd(upcoming.safar), formatUsd(upcoming.amanah))}</p>
+                    <p className="mt-1 text-xs leading-5 text-[#8893a8]">{c.lockNote}</p>
+                  </div>
+                </div>
+                <Button asChild className="h-11 shrink-0 rounded-full bg-[#d92f63] px-6 text-sm font-extrabold text-white hover:bg-[#bf2454]">
+                  <a href={changeHref} target="_blank" rel="noopener noreferrer" data-wa-source="intl_price_change">
+                    <MessageCircle className="mr-2 h-4 w-4" />
+                    {c.changeCta}
+                  </a>
+                </Button>
+              </div>
+            )}
+
             <div className="mx-auto mt-14 grid max-w-5xl gap-7 lg:grid-cols-2 lg:items-stretch">
               {packages.map((pkg) => (
                 <article
@@ -608,10 +669,17 @@ export function InternationalPricing({ lang }: { lang: Lang }) {
                   </div>
 
                   <div className="my-7 border-y border-[#e8edf7] py-6">
+                    {pkg.next && (
+                      <p className="mb-1 flex items-center gap-2 text-sm font-bold text-[#8893a8]">
+                        <span className="line-through decoration-2">{pkg.next}</span>
+                        <span className="rounded-full bg-[#e8f7ee] px-2.5 py-0.5 text-xs font-extrabold text-[#17804a]">{c.save(pkg.saveAmount!)}</span>
+                      </p>
+                    )}
                     <p className={`text-4xl font-extrabold tracking-tight ${pkg.popular ? "text-[#d72d62]" : "text-[#102457]"}`}>
-                      {pkg.price} <span className="text-base font-bold text-[#8893a8]">USD</span>
+                      {pkg.price} <span className="text-base font-bold text-[#8893a8]">USD{pkg.next && ` · ${c.nowLabel}`}</span>
                     </p>
                     <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8893a8]">{c.priceNote}</p>
+
                   </div>
 
                   <ul className="flex-1 space-y-3">
@@ -646,6 +714,8 @@ export function InternationalPricing({ lang }: { lang: Lang }) {
                 </a>
               </p>
             </div>
+
+            <p className="mx-auto mt-4 max-w-5xl px-1 text-center text-xs leading-5 text-[#8893a8]">{c.extrasNote}</p>
 
             <section className="relative mx-auto mt-6 max-w-5xl overflow-hidden rounded-[2rem] border border-[#c9d9f2] bg-[#eef5ff] p-6 shadow-[0_16px_40px_rgba(30,78,154,.10)] sm:p-8">
               <div className="absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[#f7bad0]/45 blur-3xl" />

@@ -3,12 +3,14 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { formatUsd, internationalPrices } from "@/lib/international-prices";
 import { ArrowLeft, ArrowRight, ChevronDown, Expand, Heart, Languages, MessageCircle, Settings2, ShieldCheck, Users, X } from "lucide-react";
 
 type Lang = "id" | "en";
 type Package = { name: string; label: string; window: string; price: string; description: string; features?: string[]; stages?: { stage: number; items: string[] }[]; includes?: string; accent: string };
 
-const PRICES = { safar: "$1,200", amanah: "$3,000" };
+const PRICE_NUMBERS = internationalPrices().current;
+const PRICES = { safar: formatUsd(PRICE_NUMBERS.safar), amanah: formatUsd(PRICE_NUMBERS.amanah) };
 const ACCENTS = { safar: "#d6ac57", amanah: "#d85b87", tailored: "#a88ae6" };
 
 const PACKAGES: Record<Lang, { safar: Package; amanah: Package; tailored: Package }> = {
