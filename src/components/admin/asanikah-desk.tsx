@@ -8,13 +8,14 @@ import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Clock, Heart, In
 /* Asanikah (Pakistan page): every rishta between two profiles, what happened to it and what's next,
    plus a day-by-day record of who came and what was done. The inbox bot writes it; a person can record what they
    did on a rishta (Update), and from then on that person handles it and the bot leaves it alone.
-   Scope "rishta" (Saqib's account): only the rishtas that need a follow-up and those people's chats, always in English. */
+   Scope "rishta" (Saqib's account): works the rishtas that need a follow-up (and those people's chats), reads the
+   History of every rishta (who sent which rishta to whom, what happened, who did it), always in English. */
 
 type Event = { at: string | null; by: string; status: string; text: string };
 type Rishta = {
   id: string; askerCode: string; askerName: string; askerSummary: string; askerLink: string; askerLeadId: string;
   targetCode: string; ownerName: string; targetSummary: string; targetLink: string; ownerLeadId: string;
-  status: string; handler: string | null; askerTold: boolean; ownerTold: boolean; kufu: string | null; kufuNote: string | null; reviewedAt?: string | null; reviewedBy?: string | null; reviewDecision?: string | null; reviewNote?: string | null; nextAction: string | null; nextActionAt: string | null;
+  status: string; followUp: boolean; handler: string | null; askerTold: boolean; ownerTold: boolean; kufu: string | null; kufuNote: string | null; reviewedAt?: string | null; reviewedBy?: string | null; reviewDecision?: string | null; reviewNote?: string | null; nextAction: string | null; nextActionAt: string | null;
   createdAt: string | null; updatedAt: string | null; sentAt: string | null; events: Event[];
 };
 type Profile = { code: string; leadId: string; name: string; summary: string; link: string; publishedAt: string | null; igOk: boolean; fbOk: boolean; storyOk: boolean };
@@ -78,7 +79,7 @@ export default function AsanikahDesk() {
   const lang = rishtaOnly ? "en" : uiLang; // Saqib reads English
   const t = (en: string, id: string) => (lang === "id" ? id : en);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"inbox" | "action" | "rishtas" | "days">("inbox");
+  const [tab, setTab] = useState<"inbox" | "action" | "rishtas" | "days" | "history">("inbox");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -122,12 +123,14 @@ export default function AsanikahDesk() {
     const s = q.trim().toLowerCase();
     return [r.askerCode, r.targetCode, r.askerName, r.ownerName, r.askerSummary, r.targetSummary].join(" ").toLowerCase().includes(s);
   }, [q]);
-  const rishtas = useMemo(() => (data?.rishtas ?? []).filter(match).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))), [data, match]);
+  const allRishtas = useMemo(() => (data?.rishtas ?? []).filter(match).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))), [data, match]);
+  // Saqib's To do / open lists: only rishtas that still need a follow-up; History uses them all
+  const rishtas = useMemo(() => (data?.scope === "rishta" ? allRishtas.filter(r => r.followUp) : allRishtas), [data, allRishtas]);
   const due = rishtas.filter(r => r.nextActionAt && new Date(r.nextActionAt).getTime() <= now).sort((a, b) => String(a.nextActionAt).localeCompare(String(b.nextActionAt)));
   const upcoming = rishtas.filter(r => r.nextActionAt && new Date(r.nextActionAt).getTime() > now).sort((a, b) => String(a.nextActionAt).localeCompare(String(b.nextActionAt)));
 
   const counts = useMemo(() => {
-    const all = data?.rishtas ?? [];
+    const all = (data?.rishtas ?? []).filter(r => data?.scope !== "rishta" || r.followUp);
     return {
       due: all.filter(r => r.nextActionAt && new Date(r.nextActionAt).getTime() <= now).length,
       waiting: all.filter(r => ["sent", "reminded"].includes(r.status)).length,
@@ -154,13 +157,13 @@ export default function AsanikahDesk() {
       if (s && ![p.code, p.name, p.summary].join(" ").toLowerCase().includes(s)) continue;
       const k = dayKey(p.publishedAt); if (k) get(k).profiles.push(p);
     }
-    for (const r of rishtas) for (const e of r.events) { const k = dayKey(e.at); if (k) get(k).events.push({ r, e }); }
+    for (const r of allRishtas) for (const e of r.events) { const k = dayKey(e.at); if (k) get(k).events.push({ r, e }); }
     return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0])).map(([k, v]) => ({
       key: k,
       profiles: v.profiles.sort((a, b) => String(a.publishedAt).localeCompare(String(b.publishedAt))),
       events: v.events.sort((a, b) => String(a.e.at).localeCompare(String(b.e.at))),
     }));
-  }, [data, rishtas, q]);
+  }, [data, allRishtas, q]);
 
   const Pill = ({ status }: { status: string }) => {
     const s = STATUS[status] ?? { en: status, id: status, bg: "#F1F5F9", fg: "#475569" };
@@ -176,7 +179,7 @@ export default function AsanikahDesk() {
     <button onClick={e => { e.stopPropagation(); setQ(code); }} className="font-mono text-[12.5px] font-bold hover:underline" style={{ color: GREEN }} title={link}>{code}</button>
   );
 
-  const RishtaCard = ({ r, showNext }: { r: Rishta; showNext?: boolean }) => {
+  const RishtaCard = ({ r, showNext, readOnly }: { r: Rishta; showNext?: boolean; readOnly?: boolean }) => {
     const overdueH = r.nextActionAt ? Math.round((now - new Date(r.nextActionAt).getTime()) / 3600e3) : 0;
     const open = openId === r.id;
     return (
@@ -219,7 +222,7 @@ export default function AsanikahDesk() {
               {r.askerLink && <a href={r.askerLink} target="_blank" rel="noreferrer" className="font-semibold hover:underline" style={{ color: GREEN }}>{r.askerCode} reel ↗</a>}
               {r.targetLink && <a href={r.targetLink} target="_blank" rel="noreferrer" className="font-semibold hover:underline" style={{ color: GREEN }}>{r.targetCode} reel ↗</a>}
             </div>
-            {draft?.id !== r.id ? (
+            {readOnly && rishtaOnly ? null : draft?.id !== r.id ? (
               <button onClick={() => { setSaveError(""); setDraft({ id: r.id, status: r.status === "requested" ? "team_review" : r.status, note: "", toldAsker: false, toldOwner: false }); }}
                 className="mt-3 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white" style={{ background: GREEN }}>
                 {t("Update: record what you did", "Update: catat yang dikerjakan")}
@@ -342,7 +345,7 @@ export default function AsanikahDesk() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
           {(rishtaOnly
-            ? [["action", "To do"], ["rishtas", "All open rishtas"], ["inbox", "Their chats"]] as const
+            ? [["action", "To do"], ["rishtas", "All open rishtas"], ["history", "History"], ["inbox", "Their chats"]] as const
             : [["inbox", t("Inbox", "Inbox")], ["action", t("Rishtas due", "Rishta jatuh tempo")], ["rishtas", t("All rishtas", "Semua rishta")], ["days", t("By day", "Per hari")]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className="rounded-md px-3 py-1.5 text-[12.5px] font-semibold"
               style={tab === k ? { background: GREEN, color: "#fff" } : { color: "#475569" }}>{l}</button>
@@ -402,6 +405,14 @@ export default function AsanikahDesk() {
         </div>
       )}
 
+      {data && tab === "history" && (
+        <div className="space-y-2">
+          <p className="text-[12px] text-slate-500">Every rishta ever asked: who asked for whom, each step, who did it, and how it ended. Open a card for its full timeline.</p>
+          {allRishtas.length === 0 && <p className="rounded-xl bg-white p-4 text-[12.5px] text-slate-500">No rishtas match.</p>}
+          {allRishtas.map(r => <Fragment key={r.id}>{RishtaCard({ r, showNext: r.followUp && Boolean(r.nextAction), readOnly: !r.followUp })}</Fragment>)}
+        </div>
+      )}
+
       {data && tab === "days" && !rishtaOnly && (
         <div className="space-y-4">
           {days.map(d => (
@@ -434,7 +445,7 @@ export default function AsanikahDesk() {
                     {d.events.map(({ r, e }, i) => (
                       <li key={i} className="text-[12.5px] text-slate-700">
                         <span className="mr-1 text-[11px] text-slate-400">{fmt(e.at).split(", ")[1] ?? ""}</span>
-                        <Code code={r.askerCode} link={r.askerLink} /> → <Code code={r.targetCode} link={r.targetLink} /> <Pill status={e.status} />
+                        <Code code={r.askerCode} link={r.askerLink} /> → <Code code={r.targetCode} link={r.targetLink} /> <Pill status={e.status} /> <span className="text-[11px] font-semibold text-slate-500">{e.by}</span>
                         <div className="text-[11.5px] text-slate-500">{e.text}</div>
                       </li>
                     ))}

@@ -90,8 +90,8 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
     db.collection("asanikah_chats").get(),
   ]);
 
-  const rishtaDocs = scope === "rishta" ? rishtaSnap.docs.filter(d => needsFollowUp(d.data())) : rishtaSnap.docs;
-  const rishtas = rishtaDocs.map(d => {
+  // every rishta comes back (the history); the rishta-only view works on the ones that still need a follow-up
+  const rishtas = rishtaSnap.docs.map(d => {
     const r = d.data();
     return {
       id: d.id,
@@ -106,6 +106,7 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
       targetLink: (r.targetLink as string) || "",
       ownerLeadId: (r.ownerLeadId as string) || "",
       status: (r.status as string) || "requested",
+      followUp: needsFollowUp(r),
       handler: (r.handler as string) || null,
       askerTold: r.askerToldStatus === r.status,
       ownerTold: r.ownerToldStatus === r.status,
@@ -127,8 +128,11 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
   });
 
   // the rishta-only view: just the profiles and chats of the people in those rishtas
+  // (profiles of every rishta for the history links; chats only of people whose rishta is still open)
   const codes = new Set(rishtas.flatMap(r => [r.askerCode, r.targetCode]).filter(Boolean));
-  const leads = new Set(rishtas.flatMap(r => [r.askerLeadId, r.ownerLeadId]).filter(Boolean));
+  const openRishtas = rishtas.filter(r => r.followUp);
+  const openCodes = new Set(openRishtas.flatMap(r => [r.askerCode, r.targetCode]).filter(Boolean));
+  const leads = new Set(openRishtas.flatMap(r => [r.askerLeadId, r.ownerLeadId]).filter(Boolean));
 
   const profiles = postSnap.docs
     .filter(d => scope === "all" || codes.has(d.data().code))
@@ -160,7 +164,7 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
   // every inbox conversation (Messenger + Instagram), synced from Business Suite: who is waiting for what
   const chatDocs = scope === "all" ? chatSnap.docs : chatSnap.docs.filter(d => {
     const c = d.data();
-    return (c.handler && c.handler !== "bot") || leads.has(c.leadId) || (c.codes || []).some((x: string) => codes.has(x)) || codes.has(c.code);
+    return (c.handler && c.handler !== "bot") || leads.has(c.leadId) || (c.codes || []).some((x: string) => openCodes.has(x)) || openCodes.has(c.code);
   });
   const chats = chatDocs.map(d => {
     const c = d.data();

@@ -6,7 +6,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /* Asanikah (Pakistan page) rishta desk. Admins and workers with "Manage social media" see everything;
-   an "asanikah" account (Saqib) sees only the rishtas that need a follow-up, plus those people's chats. */
+   an "asanikah" account (Saqib) works the rishtas that need a follow-up (plus those people's chats) and can read
+   the history of every rishta. */
 export async function GET(req: NextRequest) {
   const actor = await requireAsanikahDesk(req.headers.get("authorization"));
   if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -22,9 +23,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "id, status and note are required" }, { status: 400 });
   }
   if (actor.scope === "rishta") {
-    // the rishta-only view may only touch rishtas it can see
+    // the rishta-only view may only update rishtas that still need a follow-up (closed ones are history)
     const { rishtas } = await loadAsanikahDesk("rishta");
-    if (!rishtas.some(r => r.id === body.id)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!rishtas.some(r => r.id === body.id && r.followUp)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
     await updateRishta(body.id, { status: body.status, note: body.note.slice(0, 2000), toldAsker: body.toldAsker === true, toldOwner: body.toldOwner === true }, actor);
