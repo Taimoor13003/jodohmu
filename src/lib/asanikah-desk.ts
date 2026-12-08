@@ -83,6 +83,12 @@ export async function updateRishta(id: string, input: { status: string; note: st
 
 export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
   const db = adminDb();
+  /* Saqib ("rishta" scope) sees everything the admins see, except phone numbers and emails: only Taimoor shares
+     numbers, after both families agree. */
+  const mask = (t: string) => scope === "all" ? t : t
+    // phone-shaped: 10+ digits, not inside a link (reel ids stay)
+    .replace(/(^|[\s:(,;"'])(\+?\d[\d\s-]{8,}\d)(?=$|[\s,.;)"'])/g, (m, pre: string, num: string) => num.replace(/\D/g, "").length >= 10 ? `${pre}[number hidden]` : m)
+    .replace(/(?<![/\w])[\w.+-]+@[\w-]+\.[\w.]+/g, "[email hidden]");
 
   const [rishtaSnap, postSnap, chatSnap] = await Promise.all([
     db.collection("asanikah_rishtas").get(),
@@ -122,20 +128,13 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
       updatedAt: iso(r.updatedAt),
       sentAt: iso(r.sentAt),
       events: ((r.events as { at: Ts; by: string; status: string; text: string }[]) || [])
-        .map(e => ({ at: iso(e.at), by: e.by, status: e.status, text: e.text }))
+        .map(e => ({ at: iso(e.at), by: e.by, status: e.status, text: mask(String(e.text || "")) }))
         .sort((a, b) => String(a.at).localeCompare(String(b.at))),
     };
   });
 
-  // the rishta-only view: just the profiles and chats of the people in those rishtas
-  // (profiles of every rishta for the history links; chats only of people whose rishta is still open)
-  const codes = new Set(rishtas.flatMap(r => [r.askerCode, r.targetCode]).filter(Boolean));
-  const openRishtas = rishtas.filter(r => r.followUp);
-  const openCodes = new Set(openRishtas.flatMap(r => [r.askerCode, r.targetCode]).filter(Boolean));
-  const leads = new Set(openRishtas.flatMap(r => [r.askerLeadId, r.ownerLeadId]).filter(Boolean));
-
+  // every posted profile (public posts anyway), so Saqib can look up any code a client writes and open its Instagram
   const profiles = postSnap.docs
-    .filter(d => scope === "all" || codes.has(d.data().code))
     .map(d => {
       const p = d.data();
       if (!p.permalink && !p.fbPermalink) return null;
@@ -146,7 +145,10 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
         code: p.code as string,
         leadId: String(p.candidateId || d.id).replace(/^lead:/, "").replace(/_asanikah$/, ""),
         summary,
+        caption: String(p.caption || ""),
         link: (p.permalink || p.fbPermalink) as string,
+        igLink: (p.permalink as string) || "",
+        fbLink: (p.fbPermalink as string) || "",
         publishedAt: iso(p.publishedAt) ?? iso(p.createdAt),
         igOk: Boolean(p.permalink),
         fbOk: Boolean(p.fbPermalink),
@@ -158,15 +160,30 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
   // the chat name behind each profile (internal; never shown publicly)
   const refs = profiles.map(p => db.collection("calldesk_contacts").doc(p.leadId));
   const contacts = refs.length ? await db.getAll(...refs) : [];
-  const names = new Map(contacts.map(c => [c.id, (c.data()?.name as string) || ""]));
-  const named = profiles.map(p => ({ ...p, name: names.get(p.leadId) || "" }));
+  // + what the person gave us (the lead's details and basics). Numbers and emails are masked for Saqib (see mask).
+  const byId = new Map(contacts.map(c => [c.id, c.data() ?? {}]));
+  const named = profiles.map(p => {
+    const c = byId.get(p.leadId) as Record<string, unknown>;
+    const pr = (c.profile ?? {}) as Record<string, unknown>;
+    return {
+      ...p,
+      name: (c.name as string) || "",
+      city: (c.city as string) || "",
+      gender: (pr.gender as string) || "",
+      age: typeof pr.age === "number" ? pr.age : null,
+      religion: (pr.religion as string) || "",
+      education: (pr.education as string) || "",
+      ethnicity: (pr.ethnicity as string) || "",
+      details: mask(String(c.details || "")),
+      social: mask((c.link as string) || ""),
+      phone: scope === "all" ? ((c.phone as string) || "") : "",
+      email: scope === "all" ? ((c.email as string) || "") : "",
+    };
+  });
 
   // every inbox conversation (Messenger + Instagram), synced from Business Suite: who is waiting for what
-  const chatDocs = scope === "all" ? chatSnap.docs : chatSnap.docs.filter(d => {
-    const c = d.data();
-    return (c.handler && c.handler !== "bot") || leads.has(c.leadId) || (c.codes || []).some((x: string) => openCodes.has(x)) || openCodes.has(c.code);
-  });
-  const chats = chatDocs.map(d => {
+  // (Saqib sees every chat, like the admins; numbers and emails in the texts are hidden for him)
+  const chats = chatSnap.docs.map(d => {
     const c = d.data();
     return {
       id: d.id,
@@ -180,18 +197,18 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
       reel: (c.reel as string) || "",
       stage: (c.stage as string) || "new",
       waitingOn: (c.waitingOn as string) || "none",
-      waitingWhat: (c.waitingWhat as string) || "",
-      nextStep: (c.nextStep as string) || "",
+      waitingWhat: mask((c.waitingWhat as string) || ""),
+      nextStep: mask((c.nextStep as string) || ""),
       lastFrom: (c.lastFrom as string) || "",
-      lastAt: iso(c.lastAt), lastText: (c.lastText as string) || "",
-      lastClientAt: iso(c.lastClientAt), lastClientText: (c.lastClientText as string) || "",
-      lastOurAt: iso(c.lastOurAt), lastOurText: (c.lastOurText as string) || "",
+      lastAt: iso(c.lastAt), lastText: mask((c.lastText as string) || ""),
+      lastClientAt: iso(c.lastClientAt), lastClientText: mask((c.lastClientText as string) || ""),
+      lastOurAt: iso(c.lastOurAt), lastOurText: mask((c.lastOurText as string) || ""),
       firstAt: iso(c.firstAt),
       clientMsgs: (c.clientMsgs as number) || 0, ourMsgs: (c.ourMsgs as number) || 0,
       clientVoice: (c.clientVoice as number) || 0, clientImages: (c.clientImages as number) || 0,
       rishtasAsked: (c.rishtasAsked as { code: string; status: string }[]) || [],
       rishtasReceived: (c.rishtasReceived as { code: string; status: string }[]) || [],
-      transcript: ((c.transcript as { s: string; at: Ts; t: string }[]) || []).map(m => ({ s: m.s, at: iso(m.at), t: m.t })),
+      transcript: ((c.transcript as { s: string; at: Ts; t: string }[]) || []).map(m => ({ s: m.s, at: iso(m.at), t: mask(m.t || "") })),
       syncedAt: iso(c.syncedAt),
     };
   });

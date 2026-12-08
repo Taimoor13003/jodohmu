@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { auth } from "@/lib/firebase";
 import { useLanguage } from "@/context/LanguageContext";
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Clock, Heart, Inbox, MessageCircle, RefreshCw, Search, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Clock, Hand, Heart, Inbox, MessageCircle, RefreshCw, Search, XCircle } from "lucide-react";
 
 /* Asanikah (Pakistan page): every rishta between two profiles, what happened to it and what's next,
    plus a day-by-day record of who came and what was done. The inbox bot writes it; a person can record what they
@@ -18,7 +18,10 @@ type Rishta = {
   status: string; followUp: boolean; handler: string | null; askerTold: boolean; ownerTold: boolean; kufu: string | null; kufuNote: string | null; reviewedAt?: string | null; reviewedBy?: string | null; reviewDecision?: string | null; reviewNote?: string | null; nextAction: string | null; nextActionAt: string | null;
   createdAt: string | null; updatedAt: string | null; sentAt: string | null; events: Event[];
 };
-type Profile = { code: string; leadId: string; name: string; summary: string; link: string; publishedAt: string | null; igOk: boolean; fbOk: boolean; storyOk: boolean };
+type Profile = {
+  code: string; leadId: string; name: string; summary: string; caption: string; link: string; igLink: string; fbLink: string; publishedAt: string | null; igOk: boolean; fbOk: boolean; storyOk: boolean;
+  city: string; gender: string; age: number | null; religion: string; education: string; ethnicity: string; details: string; social: string; phone: string; email: string;
+};
 type Chat = {
   id: string; name: string; platform: string; threadUrl: string; leadId: string; handler: string | null; leadName: string; code: string; reel: string;
   stage: string; waitingOn: string; waitingWhat: string; nextStep: string; lastFrom: string;
@@ -34,14 +37,23 @@ const STAGE: Record<string, { en: string; id: string; bg: string; fg: string }> 
   live:       { en: "Profile live",          id: "Profil tayang",       bg: "#DCFCE7", fg: "#166534" },
   closed:     { en: "Closed",                id: "Selesai",             bg: "#E2E8F0", fg: "#334155" },
 };
+/* A person (Saqib) must answer: the bot left the chat for them. The bot also labels these "Human needed" in the Meta inbox. */
+const humanNeeded = (c: Chat) => !!c.handler && c.handler !== "bot" && c.waitingOn === "us";
 const GROUPS: { k: string; en: string; id: string; test: (c: Chat) => boolean }[] = [
-  { k: "us", en: "Waiting for OUR reply", id: "Menunggu balasan kita", test: c => c.waitingOn === "us" },
+  { k: "human", en: "Human needed", id: "Perlu manusia", test: humanNeeded },
+  { k: "us", en: "Waiting for OUR reply (bot)", id: "Menunggu balasan kita (bot)", test: c => c.waitingOn === "us" && !humanNeeded(c) },
   { k: "details", en: "Details in, profile not posted", id: "Data masuk, belum diposting", test: c => c.waitingOn !== "us" && c.stage === "details_in" },
   { k: "client", en: "Waiting for the client", id: "Menunggu klien", test: c => c.waitingOn === "client" && c.stage !== "details_in" },
   { k: "rest", en: "Nothing pending", id: "Tidak ada yang tertunda", test: c => c.waitingOn === "none" && c.stage !== "details_in" },
 ];
 
 const GREEN = "#0F3D33";
+
+/* "an 2ynj", "AN-2YNJ", "2ynj" → "2YNJ"; look-alike characters folded so a mistyped code still finds the profile */
+const codeKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^AN(?=[A-Z0-9]{4}$)/, "");
+/* a search that is a code, not a 4-letter name like "Azam": starts with AN, or has a digit */
+const looksLikeCode = (s: string) => codeKey(s).length === 4 && (/^\s*an\b|^\s*an[-\s]?[a-z0-9]{4}\s*$/i.test(s) || /\d/.test(s));
+const fold = (s: string) => s.replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/Z/g, "2").replace(/B/g, "8").replace(/G/g, "6");
 const STATUS: Record<string, { en: string; id: string; bg: string; fg: string }> = {
   team_review:     { en: "Team to review kufu", id: "Tim cek kufu",        bg: "#FFEDD5", fg: "#9A3412" },
   requested:       { en: "Team to review kufu", id: "Tim cek kufu",        bg: "#FFEDD5", fg: "#9A3412" },
@@ -79,7 +91,7 @@ export default function AsanikahDesk() {
   const lang = rishtaOnly ? "en" : uiLang; // Saqib reads English
   const t = (en: string, id: string) => (lang === "id" ? id : en);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"inbox" | "action" | "rishtas" | "days" | "history">("inbox");
+  const [tab, setTab] = useState<"inbox" | "action" | "rishtas" | "days" | "history" | "profiles">("inbox");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -95,7 +107,7 @@ export default function AsanikahDesk() {
       const res = await fetch("/api/admin/asanikah", { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       const next = await res.json();
-      setData(prev => { if (!prev && next.scope === "rishta") setTab("action"); return next; });
+      setData(prev => { if (!prev && next.scope === "rishta") setTab("action"); if (!prev && next.chats.some(humanNeeded)) setGroup("human"); return next; });
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setLoading(false);
   }, []);
@@ -124,13 +136,13 @@ export default function AsanikahDesk() {
     return [r.askerCode, r.targetCode, r.askerName, r.ownerName, r.askerSummary, r.targetSummary].join(" ").toLowerCase().includes(s);
   }, [q]);
   const allRishtas = useMemo(() => (data?.rishtas ?? []).filter(match).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))), [data, match]);
-  // Saqib's To do / open lists: only rishtas that still need a follow-up; History uses them all
-  const rishtas = useMemo(() => (data?.scope === "rishta" ? allRishtas.filter(r => r.followUp) : allRishtas), [data, allRishtas]);
+  // Saqib sees exactly what the admins see (Taimoor, Dec 8 2026), only numbers/emails are hidden server-side
+  const rishtas = allRishtas;
   const due = rishtas.filter(r => r.nextActionAt && new Date(r.nextActionAt).getTime() <= now).sort((a, b) => String(a.nextActionAt).localeCompare(String(b.nextActionAt)));
   const upcoming = rishtas.filter(r => r.nextActionAt && new Date(r.nextActionAt).getTime() > now).sort((a, b) => String(a.nextActionAt).localeCompare(String(b.nextActionAt)));
 
   const counts = useMemo(() => {
-    const all = (data?.rishtas ?? []).filter(r => data?.scope !== "rishta" || r.followUp);
+    const all = data?.rishtas ?? [];
     return {
       due: all.filter(r => r.nextActionAt && new Date(r.nextActionAt).getTime() <= now).length,
       waiting: all.filter(r => ["sent", "reminded"].includes(r.status)).length,
@@ -144,7 +156,22 @@ export default function AsanikahDesk() {
     const s = q.trim().toLowerCase();
     return (data?.chats ?? []).filter(c => !s || [c.name, c.leadName, c.code, c.lastText, c.waitingWhat, ...c.rishtasAsked.map(r => r.code), ...c.rishtasReceived.map(r => r.code)].join(" ").toLowerCase().includes(s));
   }, [data, q]);
-  const chatGroups = useMemo(() => GROUPS.map(g => ({ ...g, list: chats.filter(g.test).sort((a, b) => g.k === "us"
+  // a code typed in the search box → that profile, with its Instagram / Facebook post
+  const found = useMemo(() => {
+    const k = codeKey(q.trim());
+    if (!looksLikeCode(q)) return [];
+    const ps = data?.profiles ?? [];
+    const exact = ps.filter(p => codeKey(p.code) === k);
+    return exact.length ? exact : ps.filter(p => fold(codeKey(p.code)) === fold(k));
+  }, [data, q]);
+  // Profiles tab: every posted profile, newest first, searched by code, name, city or anything in their details
+  const profileList = useMemo(() => {
+    const s = q.trim().toLowerCase(), k = looksLikeCode(q) ? codeKey(q) : "";
+    return (data?.profiles ?? [])
+      .filter(p => !s || (k ? fold(codeKey(p.code)) === fold(k) : [p.code, p.name, p.city, p.summary, p.details, p.ethnicity, p.education].join(" ").toLowerCase().includes(s)))
+      .sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+  }, [data, q]);
+  const chatGroups = useMemo(() => GROUPS.map(g => ({ ...g, list: chats.filter(g.test).sort((a, b) => (g.k === "us" || g.k === "human")
     ? String(a.lastClientAt).localeCompare(String(b.lastClientAt)) : String(b.lastAt).localeCompare(String(a.lastAt))) })), [chats]);
   const syncedAt = useMemo(() => (data?.chats ?? []).reduce<string | null>((m, c) => (c.syncedAt && (!m || c.syncedAt > m) ? c.syncedAt : m), null), [data]);
 
@@ -260,6 +287,63 @@ export default function AsanikahDesk() {
     );
   };
 
+  const ProfileCard = ({ p, startOpen }: { p: Profile; startOpen?: boolean }) => {
+    const open = startOpen || openId === "profile:" + p.code;
+    const rs = (data?.rishtas ?? []).filter(r => r.askerCode === p.code || r.targetCode === p.code)
+      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    const basics = [p.gender && (p.gender === "female" ? t("Woman", "Perempuan") : t("Man", "Laki-laki")), p.age, p.city, p.religion, p.education, p.ethnicity].filter(Boolean).join(" · ");
+    return (
+      <div className="rounded-xl border bg-white" style={{ borderColor: startOpen ? GREEN : "#E2E8F0", borderWidth: startOpen ? 2 : 1 }}>
+        <div role="button" tabIndex={0} onClick={() => !startOpen && setOpenId(open ? null : "profile:" + p.code)} onKeyDown={e => { if (e.key === "Enter" && !startOpen) setOpenId(open ? null : "profile:" + p.code); }}
+          className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 text-left ${startOpen ? "" : "cursor-pointer"}`}>
+          <span className="font-mono text-[14px] font-bold" style={{ color: GREEN }}>{p.code}</span>
+          {looksLikeCode(q) && codeKey(p.code) !== codeKey(q) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{t("closest match", "paling mirip")}</span>}
+          <span className="min-w-0 flex-1 text-[12.5px] text-slate-700">
+            <b>{basics || p.summary || "—"}</b>{p.name && <span className="text-slate-400"> · {t("chat", "chat")}: {p.name}</span>}
+            <span className="text-slate-400"> · {t("posted", "diposting")} {fmt(p.publishedAt)}</span>
+          </span>
+          {p.igLink && <a href={p.igLink} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white" style={{ background: "#C13584" }}>Instagram ↗</a>}
+          {p.fbLink && <a href={p.fbLink} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white" style={{ background: "#0866FF" }}>Facebook ↗</a>}
+        </div>
+        {open && (
+          <div className="space-y-3 border-t border-slate-100 px-3 pb-3 pt-2 text-[12.5px]">
+            <div>
+              <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{t("What they gave us", "Data dari mereka")}</h4>
+              <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-slate-800">{p.details || "—"}</p>
+            </div>
+            {(p.phone || p.email || p.social) && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-600">
+                {p.phone && <span><b>{t("Phone", "Telepon")}:</b> {p.phone}</span>}
+                {p.email && <span><b>Email:</b> {p.email}</span>}
+                {p.social && /^https?:/.test(p.social) && <a href={p.social} target="_blank" rel="noreferrer" className="font-semibold hover:underline" style={{ color: GREEN }}>{t("Their own social profile", "Profil sosial mereka")} ↗</a>}
+              </div>
+            )}
+            {p.caption && (
+              <details>
+                <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wide text-slate-400">{t("Posted caption (public)", "Caption yang diposting (publik)")}</summary>
+                <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-slate-700">{p.caption}</p>
+              </details>
+            )}
+            <div>
+              <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{t("Rishtas", "Rishta")} ({rs.length})</h4>
+              {rs.length === 0 ? <p className="text-slate-400">—</p> : (
+                <div className="space-y-1">
+                  {rs.map(r => (
+                    <div key={r.id} className="flex flex-wrap items-center gap-2">
+                      <span className="text-slate-600">{r.askerCode === p.code ? <>{t("they asked for", "mereka minta")} <Code code={r.targetCode} link={r.targetLink} /></> : <><Code code={r.askerCode} link={r.askerLink} /> {t("asked for them", "minta mereka")}</>}</span>
+                      <Pill status={r.status} />
+                      <span className="text-[11px] text-slate-400">{fmt(r.updatedAt)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const ChatRow = ({ c }: { c: Chat }) => {
     const open = openId === "chat:" + c.id;
     const st = STAGE[c.stage] ?? STAGE.new;
@@ -272,6 +356,7 @@ export default function AsanikahDesk() {
             <span className="text-[13px] font-semibold text-slate-900">{c.name}</span>
             {c.leadName && c.leadName !== c.name && <span className="text-[12px] text-slate-500">({c.leadName})</span>}
             {c.code && <Code code={c.code} link={c.reel} />}
+            {humanNeeded(c) && <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap"><Hand className="h-3 w-3" />{t("Human needed", "Perlu manusia")} · {c.handler}</span>}
             <span className="rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap" style={{ background: st.bg, color: st.fg }}>{lang === "id" ? st.id : st.en}</span>
             <span className="ml-auto text-[11px] text-slate-400">{fmt(c.lastAt)}</span>
           </div>
@@ -320,21 +405,21 @@ export default function AsanikahDesk() {
         <div className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ background: GREEN }}><Heart className="h-5 w-5" /></div>
         <div>
           <h1 className="text-lg font-bold text-slate-900">Asanikah</h1>
-          <p className="text-[12.5px] text-slate-500">{rishtaOnly ? `Rishtas that need a follow-up${data?.me ? ` · signed in as ${data.me}` : ""}` : t("Every rishta, who it went to, and what happens next", "Setiap rishta, dikirim ke siapa, dan langkah berikutnya")}</p>
+          <p className="text-[12.5px] text-slate-500">{t("Every rishta, who it went to, and what happens next", "Setiap rishta, dikirim ke siapa, dan langkah berikutnya")}{rishtaOnly && data?.me ? ` · signed in as ${data.me}` : ""}</p>
         </div>
         <button onClick={load} className="ml-auto flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-slate-600">
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh", "Muat ulang")}
         </button>
       </div>
 
-      <div className={`mb-4 grid grid-cols-2 gap-2 ${rishtaOnly ? "sm:grid-cols-3" : "sm:grid-cols-5"}`}>
+      <div className={`mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5`}>
         {[
           { k: "due", label: t("Needs action now", "Perlu tindakan"), v: counts.due, icon: <AlertTriangle className="h-4 w-4" />, c: counts.due ? "#B91C1C" : "#64748B" },
           { k: "waiting", label: t("Waiting for answer", "Menunggu jawaban"), v: counts.waiting, icon: <Clock className="h-4 w-4" />, c: "#1E40AF" },
           { k: "yes", label: t("Interested", "Tertarik"), v: counts.yes, icon: <CheckCircle2 className="h-4 w-4" />, c: "#166534" },
           { k: "closed", label: t("Closed", "Selesai"), v: counts.closed, icon: <XCircle className="h-4 w-4" />, c: "#475569" },
           { k: "profiles", label: t("Profiles posted", "Profil diposting"), v: counts.profiles, icon: <Heart className="h-4 w-4" />, c: GREEN },
-        ].filter(s => !rishtaOnly || (s.k !== "closed" && s.k !== "profiles")).map(s => (
+        ].map(s => (
           <div key={s.k} className="rounded-xl border border-slate-200 bg-white p-3">
             <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-500"><span style={{ color: s.c }}>{s.icon}</span>{s.label}</div>
             <div className="mt-1 text-2xl font-bold" style={{ color: s.c }}>{s.v}</div>
@@ -344,35 +429,39 @@ export default function AsanikahDesk() {
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
-          {(rishtaOnly
-            ? [["action", "To do"], ["rishtas", "All open rishtas"], ["history", "History"], ["inbox", "Their chats"]] as const
-            : [["inbox", t("Inbox", "Inbox")], ["action", t("Rishtas due", "Rishta jatuh tempo")], ["rishtas", t("All rishtas", "Semua rishta")], ["days", t("By day", "Per hari")]] as const).map(([k, l]) => (
+          {([["inbox", t("Inbox", "Inbox")], ["action", t("Rishtas due", "Rishta jatuh tempo")], ["rishtas", t("All rishtas", "Semua rishta")], ["profiles", t("Profiles", "Profil")], ["days", t("By day", "Per hari")]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className="rounded-md px-3 py-1.5 text-[12.5px] font-semibold"
               style={tab === k ? { background: GREEN, color: "#fff" } : { color: "#475569" }}>{l}</button>
           ))}
         </div>
         <div className="relative ml-auto w-full sm:w-64">
           <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder={t("Code or name (e.g. AN-2YNJ)", "Kode atau nama")}
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={t("Code, name or city (e.g. AN-2YNJ)", "Kode, nama atau kota")}
             className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-8 text-[12.5px] outline-none focus:border-slate-400" />
           {q && <button onClick={() => setQ("")} className="absolute right-2 top-1.5 text-slate-400">×</button>}
         </div>
       </div>
 
       {error && <div className="mb-3 rounded-lg bg-red-50 p-3 text-[12.5px] text-red-700">{error}</div>}
+      {data && tab !== "profiles" && looksLikeCode(q) && (
+        <div className="mb-3 space-y-2">
+          {found.length === 0 && <p className="rounded-xl bg-white p-3 text-[12.5px] text-slate-500">{t("No posted profile with this code.", "Tidak ada profil dengan kode ini.")}</p>}
+          {found.map(p => <ProfileCard key={p.code} p={p} startOpen />)}
+        </div>
+      )}
       {!data && !error && <div className="p-8 text-center text-[13px] text-slate-400">{t("Loading…", "Memuat…")}</div>}
 
       {data && tab === "inbox" && (
         <div>
-          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {chatGroups.map(g => (
               <button key={g.k} onClick={() => setGroup(g.k)} className="rounded-xl border bg-white p-3 text-left"
                 style={{ borderColor: group === g.k ? GREEN : "#E2E8F0", boxShadow: group === g.k ? `0 0 0 1px ${GREEN}` : undefined }}>
                 <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-500">
-                  {g.k === "us" ? <AlertTriangle className="h-4 w-4 text-red-700" /> : g.k === "details" ? <Inbox className="h-4 w-4 text-amber-700" /> : <MessageCircle className="h-4 w-4 text-slate-500" />}
+                  {g.k === "human" ? <Hand className="h-4 w-4 text-red-700" /> : g.k === "us" ? <AlertTriangle className="h-4 w-4 text-red-700" /> : g.k === "details" ? <Inbox className="h-4 w-4 text-amber-700" /> : <MessageCircle className="h-4 w-4 text-slate-500" />}
                   {lang === "id" ? g.id : g.en}
                 </div>
-                <div className="mt-1 text-2xl font-bold" style={{ color: g.k === "us" && g.list.length ? "#B91C1C" : g.k === "details" && g.list.length ? "#92400E" : "#334155" }}>{g.list.length}</div>
+                <div className="mt-1 text-2xl font-bold" style={{ color: (g.k === "us" || g.k === "human") && g.list.length ? "#B91C1C" : g.k === "details" && g.list.length ? "#92400E" : "#334155" }}>{g.list.length}</div>
               </button>
             ))}
           </div>
@@ -386,6 +475,13 @@ export default function AsanikahDesk() {
 
       {data && tab === "action" && (
         <div className="space-y-4">
+          {(chatGroups.find(g => g.k === "human")?.list.length ?? 0) > 0 && (
+            <button onClick={() => { setTab("inbox"); setGroup("human"); }} className="flex w-full items-center gap-2 rounded-xl bg-red-600 p-3 text-left text-[13px] font-semibold text-white">
+              <Hand className="h-4 w-4 shrink-0" />
+              {chatGroups.find(g => g.k === "human")?.list.length} {t("chats need a human reply (labelled \"Human needed\" in the Meta inbox)", "chat perlu dibalas manusia (label \"Human needed\" di inbox Meta)")}
+              <ArrowRight className="ml-auto h-4 w-4" />
+            </button>
+          )}
           <section>
             <h2 className="mb-2 text-[13px] font-bold text-red-700">{t("Do now", "Kerjakan sekarang")} ({due.length})</h2>
             {due.length === 0 ? <p className="rounded-xl bg-white p-4 text-[12.5px] text-slate-500">{t("Nothing overdue. Every rishta has been handled.", "Tidak ada yang terlambat.")}</p>
@@ -405,15 +501,18 @@ export default function AsanikahDesk() {
         </div>
       )}
 
-      {data && tab === "history" && (
-        <div className="space-y-2">
-          <p className="text-[12px] text-slate-500">Every rishta ever asked: who asked for whom, each step, who did it, and how it ended. Open a card for its full timeline.</p>
-          {allRishtas.length === 0 && <p className="rounded-xl bg-white p-4 text-[12.5px] text-slate-500">No rishtas match.</p>}
-          {allRishtas.map(r => <Fragment key={r.id}>{RishtaCard({ r, showNext: r.followUp && Boolean(r.nextAction), readOnly: !r.followUp })}</Fragment>)}
+      {data && tab === "profiles" && (
+        <div>
+          <p className="mb-2 text-[11.5px] text-slate-400">{profileList.length} {t("profiles", "profil")}{q ? ` ${t("matching", "cocok dengan")} "${q}"` : ""} · {t("search by code, name, city or any detail; tap one to see everything they gave", "cari kode, nama, kota atau detail; klik untuk lihat semua data")}</p>
+          <div className="space-y-2">
+            {profileList.slice(0, 150).map(p => <ProfileCard key={p.code} p={p} startOpen={profileList.length === 1} />)}
+            {profileList.length > 150 && <p className="text-[12px] text-slate-400">{t("Showing the newest 150. Search to find others.", "Menampilkan 150 terbaru. Cari untuk yang lain.")}</p>}
+            {profileList.length === 0 && <p className="rounded-xl bg-white p-4 text-[12.5px] text-slate-500">{t("No profile found.", "Tidak ditemukan.")}</p>}
+          </div>
         </div>
       )}
 
-      {data && tab === "days" && !rishtaOnly && (
+      {data && tab === "days" && (
         <div className="space-y-4">
           {days.map(d => (
             <section key={d.key} className="rounded-xl border border-slate-200 bg-white">
