@@ -21,3 +21,21 @@ export async function requireSocial(authHeader: string | null): Promise<SocialAc
     return null;
   }
 }
+
+/* The Asanikah (Pakistan page) rishta desk. Admins and social workers see all of it; an account with
+   role "asanikah" (e.g. Saqib) sees only the rishtas that need a follow-up, and nothing else in the admin. */
+export type AsanikahActor = SocialActor & { scope: "all" | "rishta" };
+
+export async function requireAsanikahDesk(authHeader: string | null): Promise<AsanikahActor | null> {
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  try {
+    const decoded = await adminAuth().verifyIdToken(authHeader.replace("Bearer ", ""));
+    const data = (await adminDb().collection("user_roles").doc(decoded.uid).get()).data();
+    const name = (data?.name as string | undefined) ?? decoded.name ?? decoded.email ?? decoded.uid;
+    if (hasSocialAccess(data)) return { uid: decoded.uid, name, scope: "all" };
+    if (data?.role === "asanikah") return { uid: decoded.uid, name, scope: "rishta" };
+    return null;
+  } catch {
+    return null;
+  }
+}

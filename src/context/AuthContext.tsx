@@ -8,7 +8,8 @@ import { registerFcmToken } from '@/lib/fcm';
 
 const auth = getAuth(app);
 
-type UserRole = "candidate" | "worker" | "admin";
+// "asanikah": Asanikah (Pakistan page) rishta desk only, nothing else in the admin
+type UserRole = "candidate" | "worker" | "admin" | "asanikah";
 
 interface AuthContextType {
   user: User | null;
@@ -44,7 +45,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const roleDoc = await getDoc(doc(db, "user_roles", user.uid));
         if (roleDoc.exists()) {
           const data = roleDoc.data() as { role?: UserRole; permissions?: unknown };
-          if (data.role === "admin" || data.role === "worker" || data.role === "candidate") {
+          if (data.role === "admin" || data.role === "worker" || data.role === "candidate" || data.role === "asanikah") {
             setRole(data.role);
             if (Array.isArray(data.permissions)) setPermissions(data.permissions.filter((p): p is string => typeof p === "string"));
             setLoading(false);

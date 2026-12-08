@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   Users, Briefcase, UserCheck, MessageCircle,
-  Globe, LogOut, Menu, Bell, Heart, MessageSquareText, Link2, PhoneCall, Wallet, BookOpen, Handshake, Instagram,
+  Globe, LogOut, Menu, Bell, Heart, MessageSquareText, Link2, PhoneCall, Wallet, BookOpen, Handshake, Instagram, HeartHandshake,
 } from "lucide-react";
 import LogoIcon from "@/assets/jodohmu-logo.png";
 
@@ -224,6 +224,7 @@ const NAV = [
   { href: "/admin/chat",       label: "Chat",           icon: <MessageCircle  className="w-full h-full" />, color: "#0369A1", bg: "#EFF6FF" },
   { href: "/admin/matches",    label: "Saran Jodoh",    icon: <Heart          className="w-full h-full" />, color: "#BE123C", bg: "#FFF1F2" },
   { href: "/admin/shares",     label: "Tautan Profil",  icon: <Link2          className="w-full h-full" />, color: "#7C3AED", bg: "#F5F3FF" },
+  { href: "/admin/asanikah",   label: "Asanikah",       icon: <HeartHandshake className="w-full h-full" />, color: "#0F3D33", bg: "#ECFDF5" },
   { href: "/admin/subpages",   label: "Subpages",       icon: <Instagram      className="w-full h-full" />, color: "#DB2777", bg: "#FDF2F8" },
   { href: "/admin/workers",    label: "Workers",        icon: <Briefcase      className="w-full h-full" />, color: "#14B8A6", bg: "#F0FDFA" },
   { href: "/admin/users",      label: "Semua Pengguna", icon: <Users          className="w-full h-full" />, color: "#6366F1", bg: "#EEF2FF" },
@@ -238,8 +239,10 @@ function Sidebar({ open, onClose, onSidebarEnter, onSidebarLeave, onLogout, role
   permissions: string[];
 }) {
   const pathname = usePathname();
-  const workerLinks = ["/admin/candidates", "/admin/matches", "/admin/chat", "/admin/shares", ...(permissions.includes("calldesk") ? ["/admin/calls"] : []), ...(permissions.includes("mitra") ? ["/admin/mitra"] : []), ...(permissions.includes("social") ? ["/admin/subpages"] : [])];
-  const nav = role === "worker"
+  const workerLinks = ["/admin/candidates", "/admin/matches", "/admin/chat", "/admin/shares", ...(permissions.includes("calldesk") ? ["/admin/calls"] : []), ...(permissions.includes("mitra") ? ["/admin/mitra"] : []), ...(permissions.includes("social") ? ["/admin/subpages", "/admin/asanikah"] : [])];
+  const nav = role === "asanikah"
+    ? NAV.filter(item => item.href === "/admin/asanikah")
+    : role === "worker"
     ? NAV.filter(item => workerLinks.includes(item.href))
     : NAV;
 
@@ -341,8 +344,9 @@ function Topbar({ onToggle, onMenuHover, onMenuLeave }: {
   onMenuHover: () => void;
   onMenuLeave: () => void;
 }) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const { lang, setLang } = useLanguage();
+  const asanikahOnly = role === "asanikah";
   const router = useRouter();
 
   const handleLogout = async () => {
@@ -385,7 +389,7 @@ function Topbar({ onToggle, onMenuHover, onMenuLeave }: {
       </button>
 
       {/* Logo */}
-      <Link href="/admin/candidates" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+      <Link href={asanikahOnly ? "/admin/asanikah" : "/admin/candidates"} style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
         <Image src={LogoIcon} alt="Jodohmu" height={28} style={{ width: "auto" }} priority />
       </Link>
 
@@ -394,12 +398,12 @@ function Topbar({ onToggle, onMenuHover, onMenuLeave }: {
         fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6,
         background: "#EEF2F7", color: "#1B3A6B",
       }}>
-        Admin
+        {asanikahOnly ? "Asanikah" : "Admin"}
       </span>
 
       <div style={{ flex: 1 }} />
 
-      <NotificationBell />
+      {!asanikahOnly && <NotificationBell />}
 
       {/* Language toggle */}
       <button
@@ -458,7 +462,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { role, permissions } = useAuth();
+  const { role, permissions, loading } = useAuth();
+  // Asanikah desk accounts (e.g. Saqib) only ever see /admin/asanikah
+  const asanikahOnly = role === "asanikah";
+  const offLimits = asanikahOnly && !(pathname === "/admin/asanikah" || pathname.startsWith("/admin/asanikah/"));
+  useEffect(() => { if (!loading && offLimits) router.replace("/admin/asanikah"); }, [loading, offLimits, router]);
   const openTimerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -527,7 +535,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         paddingTop: TOPBAR_H,
         minHeight: "100vh",
       }}>
-        {children}
+        {offLimits ? null : children}
       </div>
     </div>
   );
