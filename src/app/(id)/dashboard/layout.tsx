@@ -338,6 +338,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (loading) return;
     if (!user) { router.replace("/login"); return; }
     if (role === "admin" || role === "worker") { router.replace("/admin"); return; }
+    if (role === "asanikah") { router.replace("/admin/asanikah"); return; }
   }, [user, role, loading, router]);
 
   // first-time candidates who haven't completed the quick lead-capture form

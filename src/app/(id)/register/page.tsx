@@ -33,6 +33,7 @@ export default function RegisterPage() {
     if (pending || googlePending) return;
     if (!user) return;
     if (role === "admin" || role === "worker") router.replace("/admin");
+    else if (role === "asanikah") router.replace("/admin/asanikah");
     else router.replace("/dashboard");
   }, [user, role, loading, pending, googlePending, router]);
 
@@ -51,6 +52,7 @@ export default function RegisterPage() {
 
   const routeAfterAuth = (role: string | undefined, needsOnboarding: boolean) => {
     if (role === "admin" || role === "worker") router.push("/admin");
+    else if (role === "asanikah") router.push("/admin/asanikah");
     else if (needsOnboarding)                  router.push("/onboarding");
     else                                        router.push("/dashboard");
   };

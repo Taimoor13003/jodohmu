@@ -31,6 +31,7 @@ export default function OnboardingPage() {
     if (loading) return;
     if (!user) { router.replace("/login"); return; }
     if (role === "admin" || role === "worker") { router.replace("/admin"); return; }
+    if (role === "asanikah") { router.replace("/admin/asanikah"); return; }
 
     (async () => {
       try {

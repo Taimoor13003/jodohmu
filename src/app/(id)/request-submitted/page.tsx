@@ -49,6 +49,7 @@ export default function RequestSubmittedPage() {
     if (loading) return;
     if (!user) { router.replace("/login"); return; }
     if (role === "admin" || role === "worker") { router.replace("/admin"); return; }
+    if (role === "asanikah") { router.replace("/admin/asanikah"); return; }
     void checkStatus();
     const interval = window.setInterval(() => void checkStatus(), 30_000);
     return () => window.clearInterval(interval);
