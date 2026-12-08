@@ -22,8 +22,9 @@ export async function requireSocial(authHeader: string | null): Promise<SocialAc
   }
 }
 
-/* The Asanikah (Pakistan page) rishta desk. Admins and social workers see all of it; an account with
-   role "asanikah" (e.g. Saqib) sees only the rishtas that need a follow-up, and nothing else in the admin. */
+/* The Asanikah (Pakistan page) rishta desk. Admins, social workers and an account with role "asanikah" (e.g. Saqib)
+   see all of it and can record updates (the desk has no delete or edit); for "asanikah" numbers/emails are masked,
+   and it opens nothing else in the admin. */
 export type AsanikahActor = SocialActor & { scope: "all" | "rishta" };
 
 export async function requireAsanikahDesk(authHeader: string | null): Promise<AsanikahActor | null> {
