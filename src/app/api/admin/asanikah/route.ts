@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const actor = await requireAsanikahDesk(req.headers.get("authorization")).catch(denied);
   if (!actor) return denied(); if (actor instanceof NextResponse) return actor;
-  return NextResponse.json({ ...(await loadAsanikahDesk(actor.scope)), me: actor.name });
+  const since = Date.parse(req.nextUrl.searchParams.get("since") ?? "");
+  return NextResponse.json({ ...(await loadAsanikahDesk(actor.scope, Number.isFinite(since) ? new Date(since) : undefined)), me: actor.name });
 }
 
 /* Record what a person did on a rishta: new status + a note. That person then handles it, not the bot. */

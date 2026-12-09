@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, CalendarDays, CalendarRange, History, Loader2, PhoneCall, Plus, RefreshCw, SquareKanban, Users } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { addDays, jakartaDay, type CallDeskActivity, type CallDeskContact, type CallDeskMember } from "@/lib/calldesk";
@@ -52,18 +52,56 @@ export function CallDeskApp() {
     return { from: starts.sort()[0], to: ends.sort().reverse()[0] };
   }, [initialToday, historyRange, month]);
 
-  const load = useCallback(async () => {
+  // When the data on screen was read (server time) and for which range. Refreshes after the first full load
+  // ask only for what changed since then (QUOTA, Dec 9 2026: a full load is 1,000+ reads, a refresh a handful).
+  const synced = useRef<{ at: string; range: string; fullAt: number } | null>(null);
+  const rangeKey = `${fetchRange.from}_${fetchRange.to}`;
+
+  const loadFull = useCallback(async () => {
     setRefreshing(true);
     try {
-      const next = await callDeskFetch<DeskData>(`/api/admin/calldesk?from=${fetchRange.from}&to=${fetchRange.to}`);
+      const next = await callDeskFetch<DeskData & { syncedAt?: string }>(`/api/admin/calldesk?from=${fetchRange.from}&to=${fetchRange.to}`);
       setData(next);
+      synced.current = next.syncedAt ? { at: next.syncedAt, range: rangeKey, fullAt: Date.now() } : null;
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load");
     } finally {
       setRefreshing(false);
     }
-  }, [fetchRange]);
+  }, [fetchRange, rangeKey]);
+
+  const load = useCallback(async () => {
+    const s = synced.current;
+    // a new date range, or an hour since the last full load (catches edits that left no activity), reads everything
+    if (!s || s.range !== rangeKey || Date.now() - s.fullAt > 60 * 60_000) return loadFull();
+    setRefreshing(true);
+    try {
+      const delta = await callDeskFetch<{ syncedAt: string; today: string; contacts: CallDeskContact[]; activity: CallDeskActivity[] }>(
+        `/api/admin/calldesk?from=${fetchRange.from}&to=${fetchRange.to}&since=${encodeURIComponent(s.at)}`,
+      );
+      synced.current = { ...s, at: delta.syncedAt };
+      if (delta.contacts.length || delta.activity.length || delta.today) {
+        setData((prev) => {
+          if (!prev) return prev;
+          const changed = new Map(delta.contacts.map((c) => [c.id, c]));
+          const contacts = [
+            ...delta.contacts.filter((c) => !prev.contacts.some((p) => p.id === c.id)),
+            ...prev.contacts.map((c) => changed.get(c.id) ?? c),
+          ].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+          const seen = new Set(prev.activity.map((a) => a.id));
+          const activity = [...delta.activity.filter((a) => !seen.has(a.id)), ...prev.activity]
+            .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+          return { ...prev, today: delta.today || prev.today, contacts, activity };
+        });
+      }
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchRange, rangeKey, loadFull]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -73,11 +111,8 @@ export function CallDeskApp() {
     if (id) setOpenId(id);
   }, []);
 
-  // Pick up new website leads and teammates' activity without a manual refresh
-  useEffect(() => {
-    const interval = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60000);
-    return () => clearInterval(interval);
-  }, [load]);
+  // No automatic refresh (Taimoor, Dec 9 2026): the desk loads when opened and when Refresh is pressed.
+  // A 60-second auto-refresh used to re-read every contact and used up the free Firestore quota.
 
   const openContact = data?.contacts.find((c) => c.id === openId) ?? null;
 
@@ -160,7 +195,7 @@ export function CallDeskApp() {
             onChanged={load}
           />
         )}
-        {tab === "team" && <TeamScheduleView team={data.team} me={data.me} today={data.today} onChanged={load} />}
+        {tab === "team" && <TeamScheduleView team={data.team} me={data.me} today={data.today} onChanged={loadFull} />}
         {tab === "insights" && data.me.canSeeTeam && <InsightsView contacts={data.contacts} today={data.today} />}
         {tab === "board" && (
           <BoardView contacts={data.contacts} team={data.team} me={data.me} today={data.today} onOpen={(id) => { setPreset(null); setOpenId(id); }} onChanged={load} />

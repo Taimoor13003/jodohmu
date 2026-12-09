@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { addCallDeskLead } from "@/lib/calldesk-server";
 import { sendAdminEmail } from "@/lib/mailer";
 
 export async function POST(request: Request) {
@@ -13,7 +14,8 @@ export async function POST(request: Request) {
     }
 
     // Save to Firestore first — lead is captured even if email fails
-    await adminDb().collection("contact_form_entries").add({
+    // The entry and its Call Desk lead are written together, so the lead shows in the Call Desk straight away
+    const entry = {
       name,
       phone,
       city,
@@ -21,7 +23,13 @@ export async function POST(request: Request) {
       gender: gender || null,
       age: age ?? null,
       createdAt: FieldValue.serverTimestamp(),
-    });
+    };
+    const db = adminDb();
+    const ref = db.collection("contact_form_entries").doc();
+    const batch = db.batch();
+    batch.set(ref, entry);
+    addCallDeskLead(batch, "contact_form_entries", ref.id, entry);
+    await batch.commit();
 
     // Best-effort email notification via Gmail SMTP
     await sendAdminEmail(

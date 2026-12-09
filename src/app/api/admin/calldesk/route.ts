@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { FieldValue, type DocumentData } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type DocumentData } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
 import {
   CONTACT_SOURCES, CONTACT_STATUSES, IMPORTED_SOURCES, LEAD_QUALITIES, LOG_ACTIONS, LOST_REASONS, JOURNEY_STAGES, PAID_PACKAGES, PAYMENT_CHANNELS, WAITING_ON, findLabel,
@@ -7,7 +7,7 @@ import {
   type Bilingual, type CallDeskMember, type ContactSource, type ContactStatus, type LeadProfile,
 } from "@/lib/calldesk";
 import {
-  ACTIVITY, AVAILABILITY, CONTACTS, TRANSCRIPTS, cleanAvailability, createContact, importLeads, leadFacts, leadReach, mergeLeadFacts, requireCallDesk, toActivity, toContact,
+  ACTIVITY, AVAILABILITY, CONTACTS, TRANSCRIPTS, cleanAvailability, createContact, leadFacts, leadReach, mergeLeadFacts, requireCallDesk, toActivity, toContact,
   type CallDeskCaller,
 } from "@/lib/calldesk-server";
 import { EXPENSE_CATEGORIES, EXPENSE_STATUSES, FINANCE_EXPENSES } from "@/lib/finance";
@@ -134,17 +134,43 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ timeline });
     }
 
-    try {
-      await importLeads();
-    } catch (err) {
-      // A failed import should never block the desk from loading
-      console.error("Call Desk lead import failed", err);
-    }
-
+    // Website leads are written into the Call Desk by the forms themselves (addCallDeskLead), so nothing is copied here
     const today = jakartaDay();
     const from = isDay(params.get("from")) ? params.get("from")! : addDays(today, -30);
     const to = isDay(params.get("to")) ? params.get("to")! : today;
 
+    // QUOTA (Dec 9 2026): the desk refreshes every minute. After the first full load it sends `since` and gets only
+    // what changed: new contacts, contacts with new activity, and new activity entries (a few reads instead of 1,000+).
+    const sinceMs = Date.parse(params.get("since") ?? "");
+    if (Number.isFinite(sinceMs)) {
+      const syncedAt = new Date().toISOString();
+      // a little overlap so a write committed while the last refresh ran is never missed (duplicates merge by id)
+      const since = Timestamp.fromMillis(sinceMs - 15_000);
+      const [newContacts, touchedContacts, newActivity] = await Promise.all([
+        db.collection(CONTACTS).where("createdAt", ">", since).get(),
+        db.collection(CONTACTS).where("lastActivityAt", ">", since).get(),
+        db.collection(ACTIVITY).where("createdAt", ">", since).get(),
+      ]);
+      const changed = new Map<string, DocumentData>();
+      for (const doc of [...newContacts.docs, ...touchedContacts.docs]) changed.set(doc.id, doc.data());
+      // an edit that only wrote an activity entry still brings its contact back
+      const missing = Array.from(new Set(newActivity.docs.map((d) => d.get("contactId")).filter((id): id is string => typeof id === "string" && !!id && !changed.has(id))));
+      if (missing.length) {
+        for (const snap of await db.getAll(...missing.map((id) => db.collection(CONTACTS).doc(id)))) if (snap.exists) changed.set(snap.id, snap.data()!);
+      }
+      const activity = newActivity.docs
+        .map((doc) => toActivity(doc.id, doc.data()))
+        .filter((item) => (caller.canSeeTeam || item.byUid === caller.uid) && item.day >= from && item.day <= to);
+      return NextResponse.json({
+        incremental: true,
+        syncedAt,
+        today,
+        contacts: Array.from(changed, ([id, data]) => toContact(id, data)),
+        activity,
+      });
+    }
+
+    const syncedAt = new Date().toISOString();
     const [contactSnap, activitySnap, team] = await Promise.all([
       db.collection(CONTACTS).orderBy("createdAt", "desc").limit(1000).get(),
       db.collection(ACTIVITY).where("day", ">=", from).where("day", "<=", to).get(),
@@ -162,6 +188,7 @@ export async function GET(req: NextRequest) {
       : [...team, { uid: caller.uid, name: caller.name, position: null, role: caller.isAdmin ? "admin" : "worker", availability: null }];
 
     return NextResponse.json({
+      syncedAt,
       today,
       contacts: contactSnap.docs.map((doc) => toContact(doc.id, doc.data())),
       activity,

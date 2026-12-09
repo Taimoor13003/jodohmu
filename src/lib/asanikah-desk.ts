@@ -63,7 +63,7 @@ export async function updateRishta(id: string, input: { status: string; note: st
   const note = input.note.trim();
   if (!note) throw new Error("Write what you did");
   const now = Timestamp.now();
-  const upd: Record<string, unknown> = { status: st, updatedAt: now, handler: (prev.handler && prev.handler !== "bot") ? prev.handler : actor.name };
+  const upd: Record<string, unknown> = { status: st, updatedAt: now, syncedAt: FieldValue.serverTimestamp(), handler: (prev.handler && prev.handler !== "bot") ? prev.handler : actor.name };
   if (st === "sent" && prev.status !== "sent") upd.sentAt = now;
   if (st === "reminded" && prev.status !== "reminded") upd.remindedAt = now;
   if (REVIEW.includes(prev.status) && !REVIEW.includes(st)) {
@@ -81,8 +81,13 @@ export async function updateRishta(id: string, input: { status: string; note: st
   });
 }
 
-export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
+/* QUOTA (Dec 9 2026): a full load reads every rishta, chat, posted profile and its lead (~600 reads). The desk
+   refreshes every 5 minutes and whenever its tab comes back into view, so after the first load it passes `since`
+   and gets only what changed: rishtas by syncedAt (updatedAt can be back-dated), chats by syncedAt (both set on every write by the bot and the
+   desk), posts by updatedAt. A lead's own details edited elsewhere show on the next full load. */
+export async function loadAsanikahDesk(scope: "all" | "rishta" = "all", since?: Date) {
   const db = adminDb();
+  const syncedAt = new Date().toISOString();
   /* Saqib ("rishta" scope) sees everything the admins see, except phone numbers and emails: only Taimoor shares
      numbers, after both families agree. */
   const mask = (t: string) => scope === "all" ? t : t
@@ -90,7 +95,12 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
     .replace(/(^|[\s:(,;"'])(\+?\d[\d\s-]{8,}\d)(?=$|[\s,.;)"'])/g, (m, pre: string, num: string) => num.replace(/\D/g, "").length >= 10 ? `${pre}[number hidden]` : m)
     .replace(/(?<![/\w])[\w.+-]+@[\w-]+\.[\w.]+/g, "[email hidden]");
 
-  const [rishtaSnap, postSnap, chatSnap] = await Promise.all([
+  const after = since ? Timestamp.fromMillis(since.getTime() - 15_000) : null;
+  const [rishtaSnap, postSnap, chatSnap] = await Promise.all(after ? [
+    db.collection("asanikah_rishtas").where("syncedAt", ">", after).get(),
+    db.collection("social_posts").where("updatedAt", ">", after).get(),
+    db.collection("asanikah_chats").where("syncedAt", ">", after).get(),
+  ] : [
     db.collection("asanikah_rishtas").get(),
     db.collection("social_posts").where("code", ">=", "AN-").where("code", "<", "AN.").get(),
     db.collection("asanikah_chats").get(),
@@ -137,6 +147,7 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
   const profiles = postSnap.docs
     .map(d => {
       const p = d.data();
+      if (!String(p.code || "").startsWith("AN-")) return null;
       if (!p.permalink && !p.fbPermalink) return null;
       const lines = String(p.caption || "").split("\n").map((l: string) => l.trim()).filter(Boolean);
       const i = lines.findIndex((l: string) => l.startsWith("Rishta ·"));
@@ -213,5 +224,5 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all") {
     };
   });
 
-  return { scope, rishtas, profiles: named, chats, now: new Date().toISOString() };
+  return { scope, rishtas, profiles: named, chats, now: new Date().toISOString(), syncedAt, incremental: Boolean(after) };
 }

@@ -71,49 +71,13 @@ function profileFields(body: Record<string, unknown>) {
   };
 }
 
-// Copies website partner applications into the list. Ids come from the application id, so repeats never duplicate.
-async function importApplications() {
-  const db = adminDb();
-  const snap = await db.collection("partner_applications").orderBy("createdAt", "desc").limit(300).get();
-  if (snap.empty) return;
-  const refs = snap.docs.map((doc) => db.collection(MITRA_PROSPECTS).doc(`web_${doc.id}`));
-  const existing = await db.getAll(...refs);
-  const batch = db.batch();
-  let writes = 0;
-  existing.forEach((snapshot, index) => {
-    if (snapshot.exists) return;
-    const d = snap.docs[index].data();
-    const details = [
-      Array.isArray(d.roles) && d.roles.length ? `Wants to help with: ${d.roles.join(", ")}` : "",
-      d.network ? `Network: ${d.network}` : "",
-    ].filter(Boolean).join("\n");
-    batch.create(refs[index], {
-      name: str(d.name), organization: str(d.organization), type: pick(MITRA_TYPES, d.partnerType) ?? "other",
-      city: str(d.city), phone: str(d.phone), instagram: "", email: "", website: "",
-      source: "website", stage: "interested", score: null, referrals: 0, notes: details,
-      faith: "general", reason: "Applied through the Mitra form on the website", sourceDetail: "jodohmu.com/mitra",
-      nextAction: "Call or WhatsApp them back — they asked to be contacted", bestTime: "",
-      facilitator: "unknown", facilitatorRate: "", meetingsFacilitated: 0,
-      // They asked to be contacted, so they are due straight away
-      followUpDate: jakartaDay(), lastContactedAt: null,
-      createdAt: d.createdAt ?? FieldValue.serverTimestamp(), createdBy: "Website", log: [],
-    });
-    writes++;
-  });
-  if (writes) await batch.commit();
-}
-
 /* GET /api/admin/mitra — every Mitra prospect, newest first. Admins, and workers given Mitra access. */
 export async function GET(req: NextRequest) {
   const caller = await requireMitra(req);
   if (!caller) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
-    try {
-      await importApplications();
-    } catch (err) {
-      // A failed import should never block the list from loading
-      console.error("Mitra application import failed", err);
-    }
+    // Website applications are added to this list by the Mitra form itself (lib/mitra-server.ts), not copied here:
+    // the copy re-read 300 applications on every load and helped use up the free Firestore quota (Dec 9 2026).
     const snap = await adminDb().collection(MITRA_PROSPECTS).orderBy("createdAt", "desc").limit(2000).get();
     return NextResponse.json({ today: jakartaDay(), prospects: snap.docs.map((doc) => toProspect(doc.id, doc.data())) });
   } catch (err) {

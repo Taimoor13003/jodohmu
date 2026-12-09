@@ -269,43 +269,37 @@ const IMPORTS: ImportSource[] = [
   },
 ];
 
-// Copies new website leads into the Call Desk. Contact ids are derived from the source doc id,
-// so running this repeatedly never creates duplicates.
-export async function importLeads() {
-  const db = adminDb();
-  for (const item of IMPORTS) {
-    const snap = await db.collection(item.collection).orderBy("createdAt", "desc").limit(300).get();
-    const docs = snap.docs.filter((doc) => !item.filter || item.filter(doc.data()));
-    if (!docs.length) continue;
-
-    const refs = docs.map((doc) => db.collection(CONTACTS).doc(`${item.source}_${doc.id}`));
-    const existing = await db.getAll(...refs);
-    const batch = db.batch();
-    let writes = 0;
-    existing.forEach((snapshot, index) => {
-      if (snapshot.exists) return;
-      const data = docs[index].data();
-      const mapped = item.map(data);
-      batch.create(refs[index], {
-        ...mapped,
-        bestTime: mapped.bestTime ?? "",
-        timezone: DEFAULT_TZ,
-        candidateUid: mapped.candidateUid || null,
-        source: item.source,
-        status: "new",
-        followUpDate: null,
-        followUpTime: null,
-        followUpNote: null,
-        assignedTo: null,
-        assignedName: null,
-        lastAction: null,
-        lastActivityAt: null,
-        lastActivityBy: null,
-        createdAt: data.createdAt ?? new Date(),
-        createdByName: null,
-      });
-      writes += 1;
-    });
-    if (writes) await batch.commit();
-  }
+function callDeskLeadDoc(item: ImportSource, data: DocumentData) {
+  const mapped = item.map(data);
+  return {
+    ...mapped,
+    bestTime: mapped.bestTime ?? "",
+    timezone: DEFAULT_TZ,
+    candidateUid: mapped.candidateUid || null,
+    source: item.source,
+    status: "new",
+    followUpDate: null,
+    followUpTime: null,
+    followUpNote: null,
+    assignedTo: null,
+    assignedName: null,
+    lastAction: null,
+    lastActivityAt: null,
+    lastActivityBy: null,
+    createdAt: data.createdAt ?? new Date(),
+    createdByName: null,
+  };
 }
+
+export type WebsiteLeadCollection = "contact_form_entries" | "chat_leads" | "partner_applications" | "admin_notifications";
+
+/* Adds the Call Desk lead for a website form entry to the same batch that saves the entry, so the lead is in the
+   Call Desk the moment the form is sent (Taimoor, Dec 9 2026). Before, the Call Desk re-read the newest 300 entries
+   of every form on each load to copy new ones over, which used up the free Firestore quota. The lead id is derived
+   from the entry id, the same as the old import used, so nothing is ever copied twice. */
+export function addCallDeskLead(batch: FirebaseFirestore.WriteBatch, collection: WebsiteLeadCollection, entryId: string, data: DocumentData) {
+  const item = IMPORTS.find((i) => i.collection === collection);
+  if (!item || (item.filter && !item.filter(data))) return;
+  batch.set(adminDb().collection(CONTACTS).doc(`${item.source}_${entryId}`), callDeskLeadDoc(item, data), { merge: true });
+}
+

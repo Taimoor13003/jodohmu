@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
+import { addCallDeskLead } from "@/lib/calldesk-server";
+import { addMitraProspect } from "@/lib/mitra-server";
 import { FieldValue } from "firebase-admin/firestore";
 import { sendAdminEmail } from "@/lib/mailer";
 
@@ -30,7 +32,8 @@ export async function POST(request: Request) {
     }
 
     // Save to Firestore first — application is captured even if email fails
-    await adminDb().collection("partner_applications").add({
+    // The application, its Call Desk lead and its Mitra prospect are written together, so both lists have it at once
+    const entry = {
       name,
       phone,
       city,
@@ -40,7 +43,14 @@ export async function POST(request: Request) {
       network: network || null,
       status: "new",
       createdAt: FieldValue.serverTimestamp(),
-    });
+    };
+    const db = adminDb();
+    const ref = db.collection("partner_applications").doc();
+    const batch = db.batch();
+    batch.set(ref, entry);
+    addCallDeskLead(batch, "partner_applications", ref.id, entry);
+    addMitraProspect(batch, ref.id, entry);
+    await batch.commit();
 
     // Email is best-effort: the application is already saved, so a mail failure must not fail the request
     try {

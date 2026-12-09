@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { addCallDeskLead } from "@/lib/calldesk-server";
 import { stripTeamOnly } from "@/lib/candidate-private";
 import { ageFromDob, withLiveAge } from "@/lib/age";
 
@@ -118,7 +119,8 @@ export async function PATCH(req: NextRequest) {
     if (completingOnboarding) {
       const phoneDigits = String(safe.whatsappNumber).replace(/[^\d+]/g, "").replace(/^\+/, "");
       try {
-        await adminDb().collection("admin_notifications").add({
+        // The notification and the Call Desk lead are written together, so the lead shows in the Call Desk straight away
+        const notice = {
           type: "discovery_call_pending",
           uid: decoded.uid,
           name: safe.fullName,
@@ -130,7 +132,13 @@ export async function PATCH(req: NextRequest) {
           email: existing?.email ?? null,
           read: false,
           createdAt: FieldValue.serverTimestamp(),
-        });
+        };
+        const db = adminDb();
+        const ref = db.collection("admin_notifications").doc();
+        const batch = db.batch();
+        batch.set(ref, notice);
+        addCallDeskLead(batch, "admin_notifications", ref.id, notice);
+        await batch.commit();
       } catch (err) {
         console.error("admin notification write failed", err);
       }

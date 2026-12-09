@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
   if (page && findPage(page)) {
     const [postSnap, profiles, threadsSync] = await Promise.all([
       db.collection(SOCIAL_POSTS).where("page", "==", page).get(),
-      listCardPeople(),
+      listCardPeople(params.get("fresh") === "1"),
       inboxSync(findPage(page)!.key),
     ]);
     // Stories Instagram was still processing go up as soon as they're ready

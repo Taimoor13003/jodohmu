@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { auth } from "@/lib/firebase";
 import { useLanguage } from "@/context/LanguageContext";
 import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Clock, Hand, Heart, Inbox, MessageCircle, RefreshCw, Search, XCircle } from "lucide-react";
@@ -100,25 +100,39 @@ export default function AsanikahDesk() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // After the first full load, refreshes ask only for what changed (QUOTA, Dec 9 2026: a full load is ~600 reads).
+  // A full load still runs every hour, to pick up a lead's details edited elsewhere.
+  const synced = useRef<{ at: string; fullAt: number } | null>(null);
   const load = useCallback(async () => {
     const user = auth.currentUser; if (!user) return;
     setLoading(true); setError("");
     try {
-      const res = await fetch("/api/admin/asanikah", { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+      const s = synced.current;
+      const delta = s && Date.now() - s.fullAt < 60 * 60_000;
+      const res = await fetch(`/api/admin/asanikah${delta ? `?since=${encodeURIComponent(s.at)}` : ""}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       const next = await res.json();
-      setData(prev => { if (!prev && next.scope === "rishta") setTab("action"); if (!prev && next.chats.some(humanNeeded)) setGroup("human"); return next; });
+      synced.current = { at: next.syncedAt, fullAt: delta ? s.fullAt : Date.now() };
+      const merge = <T,>(old: T[], fresh: T[], key: (x: T) => string) => {
+        const byKey = new Map(fresh.map(x => [key(x), x]));
+        return [...fresh.filter(x => !old.some(o => key(o) === key(x))), ...old.map(o => byKey.get(key(o)) ?? o)];
+      };
+      setData(prev => {
+        if (delta && prev) {
+          return { ...prev, now: next.now, me: next.me,
+            rishtas: merge(prev.rishtas, next.rishtas as Rishta[], r => r.id),
+            profiles: merge(prev.profiles, next.profiles as Profile[], p => p.code),
+            chats: merge(prev.chats, next.chats as Chat[], c => c.id) };
+        }
+        if (!prev && next.scope === "rishta") setTab("action"); if (!prev && next.chats.some(humanNeeded)) setGroup("human");
+        return next;
+      });
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setLoading(false);
   }, []);
-  // Each load reads every rishta and chat, so refresh only while the tab is in view (a tab left open all day used up the Firestore quota)
-  useEffect(() => {
-    load();
-    const i = setInterval(() => { if (document.visibilityState === "visible") load(); }, 300000);
-    const onShow = () => { if (document.visibilityState === "visible") load(); };
-    document.addEventListener("visibilitychange", onShow);
-    return () => { clearInterval(i); document.removeEventListener("visibilitychange", onShow); };
-  }, [load]);
+  // No automatic refresh (Taimoor, Dec 9 2026): loads when opened, when Refresh is pressed and after a save.
+  // The 5-minute refresh and the reload on every tab switch used up the free Firestore quota.
+  useEffect(() => { load(); }, [load]);
 
   const save = async () => {
     const user = auth.currentUser; if (!user || !draft) return;

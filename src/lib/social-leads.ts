@@ -1,4 +1,4 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase-admin";
 import {
   CONTACT_SOURCES, DEFAULT_TZ, IMPORTED_SOURCES, cleanOrigins, jakartaDay, leadOrigins, phoneDigits,
@@ -37,7 +37,42 @@ export async function cardSubject(id: string): Promise<{ profile: Record<string,
 }
 
 // Everyone a card can be made for: registered clients, then Call Desk leads who haven't registered
-export async function listCardPeople(): Promise<CardPerson[]> {
+// QUOTA (Dec 9 2026): the duplicate check on every new lead used to read every Call Desk contact (1,000+ reads per
+// lead; the Asanikah bot adds many a day). The phone/email/link of every contact is now kept per server instance
+// and topped up with only new or touched contacts (createdAt / lastActivityAt), with a full re-read every 30 minutes.
+type Reach = { id: string; phone: string; email: string; link: string };
+let reachCache: { fullAt: number; syncedAt: Timestamp; rows: Map<string, Reach> } | null = null;
+const toReach = (d: FirebaseFirestore.DocumentSnapshot): Reach => ({ id: d.id, phone: String(d.get("phone") ?? ""), email: String(d.get("email") ?? ""), link: String(d.get("link") ?? "") });
+
+async function reachIndex(): Promise<Reach[]> {
+  const col = adminDb().collection(CONTACTS);
+  const startedAt = Timestamp.now();
+  if (!reachCache || Date.now() - reachCache.fullAt > 30 * 60_000) {
+    const all = await col.select("phone", "email", "link").get();
+    reachCache = { fullAt: Date.now(), syncedAt: startedAt, rows: new Map(all.docs.map((d) => [d.id, toReach(d)])) };
+  } else {
+    const after = Timestamp.fromMillis(reachCache.syncedAt.toMillis() - 15_000);
+    const [created, touched] = await Promise.all([col.where("createdAt", ">", after).get(), col.where("lastActivityAt", ">", after).get()]);
+    for (const d of [...created.docs, ...touched.docs]) reachCache.rows.set(d.id, toReach(d));
+    reachCache.syncedAt = startedAt;
+  }
+  return Array.from(reachCache.rows.values());
+}
+
+// QUOTA (Dec 9 2026): this reads every client and 1,000 leads (1,000+ reads) and Subpages called it on every page
+// switch. It is now kept for a few minutes per server instance; Subpages asks for a fresh read (`fresh`) right after
+// the user's own change, so what they just did always shows.
+const CARD_PEOPLE_TTL_MS = 3 * 60_000;
+let cardPeopleCache: { at: number; people: CardPerson[] } | null = null;
+
+export async function listCardPeople(fresh = false): Promise<CardPerson[]> {
+  if (!fresh && cardPeopleCache && Date.now() - cardPeopleCache.at < CARD_PEOPLE_TTL_MS) return cardPeopleCache.people;
+  const people = await readCardPeople();
+  cardPeopleCache = { at: Date.now(), people };
+  return people;
+}
+
+async function readCardPeople(): Promise<CardPerson[]> {
   const db = adminDb();
   const [candidateSnap, contactSnap] = await Promise.all([
     db.collection("candidate_intake").get(),
@@ -110,15 +145,13 @@ export async function addLead(pageKey: SocialPageKey, body: Record<string, unkno
   // One entry per person: a second entry for the same person would split their history
   const digits = phoneDigits(phone);
   if (digits.length >= 6 || email || link) {
-    const saved = await adminDb().collection(CONTACTS).select("name", "phone", "email", "link").get();
-    const twin = saved.docs.find((d) => {
-      const x = d.data();
-      return (digits.length >= 6 && phoneDigits(String(x.phone ?? "")) === digits) || (email && x.email === email) || (link && x.link === link);
-    });
-    if (twin) {
+    const match = (await reachIndex()).find((x) =>
+      (digits.length >= 6 && phoneDigits(x.phone) === digits) || (email && x.email === email) || (link && x.link === link));
+    const twin = match ? await adminDb().collection(CONTACTS).doc(match.id).get() : null;
+    if (twin?.exists) {
       const id = `${LEAD_PREFIX}${twin.id}`;
       for (const origin of origins) await tagLead(id, origin, true, actor);
-      const x = twin.data();
+      const x = twin.data()!;
       const missing = Object.fromEntries(Object.entries({ phone, email, link }).filter(([key, value]) => value && !x[key]));
       if (Object.keys(missing).length) await twin.ref.update(missing);
       return { id, existing: String(x.name || "") };

@@ -134,9 +134,9 @@ function ClientCards({ page, lang, selectedId, onSelect }: {
   // Goes up when a lead's details are corrected, so the composer starts again from the new details
   const [edits, setEdits] = useState(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     try {
-      const data = await authFetch<{ posts: PostRow[]; profiles: CardPerson[]; threadsSync?: { through: string; chats: number } | null }>(`/api/admin/social?page=${page}`);
+      const data = await authFetch<{ posts: PostRow[]; profiles: CardPerson[]; threadsSync?: { through: string; chats: number } | null }>(`/api/admin/social?page=${page}${fresh ? "&fresh=1" : ""}`);
       setProfiles(data.profiles);
       setThreadsSync(data.threadsSync ?? null);
       setPosts(data.posts);
@@ -173,7 +173,7 @@ function ClientCards({ page, lang, selectedId, onSelect }: {
         method: "POST",
         body: JSON.stringify({ action: "tag_lead", candidateId: `${LEAD_PREFIX}${selected.contactId}`, page, on: !selected.origins.includes(page) }),
       });
-      await load();
+      await load(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
@@ -351,7 +351,7 @@ function ClientCards({ page, lang, selectedId, onSelect }: {
           lead={leadForm === "new" ? null : leadForm}
           onClose={() => setLeadForm(null)}
           onSaved={async (id, existing) => {
-            await load();
+            await load(true);
             setLeadForm(null);
             setEdits((n) => n + 1);
             onSelect(id);

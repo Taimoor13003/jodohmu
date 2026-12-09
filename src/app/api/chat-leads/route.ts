@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase-admin";
+import { addCallDeskLead } from "@/lib/calldesk-server";
 import { sendAdminEmail } from "@/lib/mailer";
 
 const clean = (value: unknown, limit: number) =>
@@ -25,7 +26,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Please complete every question." }, { status: 400 });
     }
 
-    await adminDb().collection("chat_leads").add({
+    // The entry and its Call Desk lead are written together, so the lead shows in the Call Desk straight away
+    const entry = {
       name,
       phone,
       city,
@@ -35,7 +37,13 @@ export async function POST(request: Request) {
       source: "website_chatbot",
       status: "new_lead",
       createdAt: FieldValue.serverTimestamp(),
-    });
+    };
+    const db = adminDb();
+    const ref = db.collection("chat_leads").doc();
+    const batch = db.batch();
+    batch.set(ref, entry);
+    addCallDeskLead(batch, "chat_leads", ref.id, entry);
+    await batch.commit();
 
     try {
       await sendAdminEmail(
