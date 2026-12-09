@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase-admin";
 import { isDay, jakartaDay } from "@/lib/calldesk";
 import { requireMitra } from "@/lib/calldesk-server";
-import { requireSocial } from "@/lib/social-access";
+import { denied, requireSocial } from "@/lib/social-access";
 import { findSocialAccount } from "@/lib/social-accounts";
 import { MITRA_PROSPECTS, nextWorkday, toOutreach, type MitraLogEntry, type OutreachItem } from "@/lib/mitra";
 
@@ -17,14 +17,15 @@ const MAX_LOG = 100;
 const REPLY_WAIT = 3;
 
 async function caller(req: NextRequest) {
-  return (await requireSocial(req.headers.get("authorization"))) ?? (await requireMitra(req));
+  const social = await requireSocial(req.headers.get("authorization")).catch(denied);
+  return social ?? (await requireMitra(req));
 }
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
 /* GET /api/admin/outreach — every prospect with a planned first message, oldest day first */
 export async function GET(req: NextRequest) {
-  if (!(await caller(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  { const gate = await caller(req); if (!gate) return denied(); if (gate instanceof NextResponse) return gate; }
   try {
     const snap = await adminDb().collection(MITRA_PROSPECTS).where("outreach.day", ">=", "2000-01-01").get();
     const items: OutreachItem[] = snap.docs.flatMap((doc) => {
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
 /* POST /api/admin/outreach — { action: "sent" | "undo" | "move", id, day? } */
 export async function POST(req: NextRequest) {
   const actor = await caller(req);
-  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!actor) return denied(); if (actor instanceof NextResponse) return actor;
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id.trim() : "";

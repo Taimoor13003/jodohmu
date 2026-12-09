@@ -14,8 +14,8 @@ export async function GET(req: NextRequest) {
   try {
     if (!(await requireAdmin(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    // Small dataset — fetch and sort in memory rather than requiring a composite index.
-    const snap = await adminDb().collection("admin_notifications").get();
+    // Only the newest 50 (single-field index, no composite needed): reading the whole collection on every poll used up the quota
+    const snap = await adminDb().collection("admin_notifications").orderBy("createdAt", "desc").limit(50).get();
     const notifications = snap.docs
       .map(doc => {
         const data = doc.data();

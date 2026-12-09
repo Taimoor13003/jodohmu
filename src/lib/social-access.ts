@@ -1,4 +1,19 @@
+import { NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
+
+/* Firestore's daily free quota running out used to come back as "Forbidden", which looked like a missing
+   permission (Dec 9: Alfi's Subpages). It now says what it is. The quota resets at midnight Pacific = 15:00 WIB. */
+export class DbLimitError extends Error {
+  constructor() { super("The database hit today's usage limit. It resets at 15:00 WIB. Your access is fine."); }
+}
+const isDbLimit = (e: unknown) => (e as { code?: unknown })?.code === 8 || /RESOURCE_EXHAUSTED|Quota exceeded/i.test(String(e));
+
+// The reply for a request that didn't get past the access check: 503 with the reason when it was the quota, else 403
+export function denied(e?: unknown) {
+  if (e instanceof DbLimitError) return NextResponse.json({ error: e.message }, { status: 503 });
+  if (e) throw e;
+  return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+}
 
 /* Who may speak for Jodohmu on its public accounts: admins, and workers an admin has given
    the "social" permission (Manage social media). */
@@ -17,7 +32,8 @@ export async function requireSocial(authHeader: string | null): Promise<SocialAc
     const data = (await adminDb().collection("user_roles").doc(decoded.uid).get()).data();
     if (!hasSocialAccess(data)) return null;
     return { uid: decoded.uid, name: (data?.name as string | undefined) ?? decoded.name ?? decoded.email ?? decoded.uid };
-  } catch {
+  } catch (e) {
+    if (isDbLimit(e)) throw new DbLimitError();
     return null;
   }
 }
@@ -36,7 +52,8 @@ export async function requireAsanikahDesk(authHeader: string | null): Promise<As
     if (hasSocialAccess(data)) return { uid: decoded.uid, name, scope: "all" };
     if (data?.role === "asanikah") return { uid: decoded.uid, name, scope: "rishta" };
     return null;
-  } catch {
+  } catch (e) {
+    if (isDbLimit(e)) throw new DbLimitError();
     return null;
   }
 }

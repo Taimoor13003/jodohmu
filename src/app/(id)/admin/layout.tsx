@@ -66,7 +66,8 @@ function NotificationBell() {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 45000);
+    // only while the tab is in view: every admin tab polling around the clock adds up on the Firestore quota
+    const interval = setInterval(() => { if (document.visibilityState === "visible") fetchNotifications(); }, 120000);
     return () => clearInterval(interval);
   }, [fetchNotifications]);
 

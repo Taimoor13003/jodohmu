@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase-admin";
-import { requireSocial } from "@/lib/social-access";
+import { denied, requireSocial } from "@/lib/social-access";
 import {
   SOCIAL_POSTS, buildCard, customLimit, defaultChoices, fieldsFor, findPage, formatsFor,
   type FieldChoices, type FieldMode, type FigureChoice, type PostFormat, type SocialPageKey,
@@ -17,7 +17,7 @@ const MODES: FieldMode[] = ["show", "custom", "hide"];
 const FIGURES: FigureChoice[] = ["auto", "man", "man_peci", "man_peci_beard", "woman", "hijab"];
 
 // Public posting: admins, and workers with "Manage social media"
-const requireAdmin = (req: NextRequest) => requireSocial(req.headers.get("authorization"));
+const requireAdmin = (req: NextRequest) => requireSocial(req.headers.get("authorization")).catch(denied);
 
 function cleanChoices(pageKey: SocialPageKey, input: unknown): FieldChoices {
   const out = defaultChoices(pageKey);
@@ -62,7 +62,7 @@ const toPost = (x: FirebaseFirestore.DocumentData) => ({
 /* GET /api/admin/social?candidateId=…  — this client's (or lead's, "lead:…") posts (profile panel, CRM)
    GET /api/admin/social?page=…         — that page's posts plus every client and Call Desk lead to choose from (Subpages) */
 export async function GET(req: NextRequest) {
-  if (!(await requireAdmin(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  { const gate = await requireAdmin(req); if (!gate) return denied(); if (gate instanceof NextResponse) return gate; }
   const db = adminDb();
   const params = req.nextUrl.searchParams;
   const candidateId = params.get("candidateId");
@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
    { action: "tag_lead", candidateId, page, on } — adds or removes that page's tag on a lead */
 export async function POST(req: NextRequest) {
   const actor = await requireAdmin(req);
-  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!actor) return denied(); if (actor instanceof NextResponse) return actor;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const candidateId = typeof body.candidateId === "string" ? body.candidateId : "";

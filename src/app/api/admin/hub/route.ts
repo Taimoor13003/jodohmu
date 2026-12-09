@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import cloudinary from "@/lib/cloudinary";
 import { adminDb } from "@/lib/firebase-admin";
-import { requireSocial } from "@/lib/social-access";
+import { denied, requireSocial } from "@/lib/social-access";
 import { SOCIAL_POSTS } from "@/lib/social";
 import { errorText } from "@/lib/social-server";
 import {
@@ -22,7 +22,7 @@ export const maxDuration = 60;
 /* One account's Threads, Instagram and Facebook in one place: posting to any of them,
    and every comment and reply in one inbox. For admins and workers with "Manage social media". */
 
-const requireAdmin = (req: NextRequest) => requireSocial(req.headers.get("authorization"));
+const requireAdmin = (req: NextRequest) => requireSocial(req.headers.get("authorization")).catch(denied);
 
 const iso = (t: unknown) => (t instanceof Timestamp ? t.toDate().toISOString() : null);
 type PlatformState = { connected: boolean; label: string | null; error: string | null };
@@ -30,7 +30,7 @@ type PlatformState = { connected: boolean; label: string | null; error: string |
 /* GET /api/admin/hub?account=…           — the account's platforms, recent posts, inbox, and client cards it can share
    GET /api/admin/hub?account=…&logins=1  — only when its logins stop working, for the banner on every Subpages view */
 export async function GET(req: NextRequest) {
-  if (!(await requireAdmin(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  { const gate = await requireAdmin(req); if (!gate) return denied(); if (gate instanceof NextResponse) return gate; }
   const account = findThreadsAccount(req.nextUrl.searchParams.get("account") ?? "");
   if (!account) return NextResponse.json({ error: "Unknown account." }, { status: 400 });
   const key = account.key;
@@ -124,7 +124,7 @@ async function needMeta(handle: string): Promise<MetaAccount> {
    connect_x → { url } (X login); disconnect_x */
 export async function POST(req: NextRequest) {
   const actor = await requireAdmin(req);
-  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!actor) return denied(); if (actor instanceof NextResponse) return actor;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const account = findThreadsAccount(typeof body.account === "string" ? body.account : "");
   if (!account) return NextResponse.json({ error: "Unknown account." }, { status: 400 });

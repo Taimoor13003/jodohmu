@@ -111,7 +111,14 @@ export default function AsanikahDesk() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setLoading(false);
   }, []);
-  useEffect(() => { load(); const i = setInterval(load, 120000); return () => clearInterval(i); }, [load]);
+  // Each load reads every rishta and chat, so refresh only while the tab is in view (a tab left open all day used up the Firestore quota)
+  useEffect(() => {
+    load();
+    const i = setInterval(() => { if (document.visibilityState === "visible") load(); }, 300000);
+    const onShow = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearInterval(i); document.removeEventListener("visibilitychange", onShow); };
+  }, [load]);
 
   const save = async () => {
     const user = auth.currentUser; if (!user || !draft) return;

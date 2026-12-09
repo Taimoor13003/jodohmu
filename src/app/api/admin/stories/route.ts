@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
-import { requireSocial } from "@/lib/social-access";
+import { denied, requireSocial } from "@/lib/social-access";
 import { findSocialAccount } from "@/lib/social-accounts";
 import { metaAccount } from "@/lib/meta-social";
 import { errorText } from "@/lib/social-server";
@@ -17,7 +17,7 @@ export const maxDuration = 60;
 
 // GET /api/admin/stories?account=… — whether its Instagram can post, every story on record, and the client cards it can reuse
 export async function GET(req: NextRequest) {
-  if (!(await requireSocial(req.headers.get("authorization")))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  { const gate = await requireSocial(req.headers.get("authorization")).catch(denied); if (!gate) return denied(); if (gate instanceof NextResponse) return gate; }
   const account = findSocialAccount(req.nextUrl.searchParams.get("account") ?? "");
   if (!account) return NextResponse.json({ error: "Unknown account." }, { status: 400 });
   const meta = await metaAccount(account.handle).catch(() => null);
@@ -33,8 +33,8 @@ export async function GET(req: NextRequest) {
    note { id, note }: what the story was for */
 export async function POST(req: NextRequest) {
   const started = Date.now();
-  const actor = await requireSocial(req.headers.get("authorization"));
-  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const actor = await requireSocial(req.headers.get("authorization")).catch(denied);
+  if (!actor) return denied(); if (actor instanceof NextResponse) return actor;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const account = findSocialAccount(typeof body.account === "string" ? body.account : "");
   if (!account) return NextResponse.json({ error: "Unknown account." }, { status: 400 });
