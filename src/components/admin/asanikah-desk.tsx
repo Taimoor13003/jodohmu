@@ -121,7 +121,7 @@ export default function AsanikahDesk() {
       }
       const s = synced.current;
       const delta = s && Date.now() - s.fullAt < FULL_LOAD_MS;
-      const res = await fetch(`/api/admin/asanikah${delta ? `?since=${encodeURIComponent(s.at)}` : ""}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+      const res = await fetch(`/api/admin/asanikah?v=2${delta ? `&since=${encodeURIComponent(s.at)}` : ""}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       const next = await res.json();
       synced.current = { at: next.syncedAt, fullAt: delta ? s.fullAt : Date.now() };

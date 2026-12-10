@@ -8,6 +8,11 @@ export const dynamic = "force-dynamic";
 /* Asanikah (Pakistan page) rishta desk. Admins, workers with "Manage social media" and the "asanikah" account
    (Saqib) all see and update everything; for Saqib, phone numbers and emails are hidden (lib/asanikah-desk.ts). */
 export async function GET(req: NextRequest) {
+  // QUOTA (Dec 10 2026): a tab still running the Dec 8 page reloaded the whole desk every 2 minutes (~800 reads each,
+  // 400/min). Only the current page sends v=2; anything older is told to reload, before any read is made.
+  if (req.nextUrl.searchParams.get("v") !== "2") {
+    return NextResponse.json({ error: "This page is out of date. Please reload it (refresh the browser) to keep using the desk." }, { status: 409 });
+  }
   const actor = await requireAsanikahDesk(req.headers.get("authorization")).catch(denied);
   if (!actor) return denied(); if (actor instanceof NextResponse) return actor;
   const since = Date.parse(req.nextUrl.searchParams.get("since") ?? "");
