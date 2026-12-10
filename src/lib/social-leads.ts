@@ -39,7 +39,8 @@ export async function cardSubject(id: string): Promise<{ profile: Record<string,
 // Everyone a card can be made for: registered clients, then Call Desk leads who haven't registered
 // QUOTA (Dec 9 2026): the duplicate check on every new lead used to read every Call Desk contact (1,000+ reads per
 // lead; the Asanikah bot adds many a day). The phone/email/link of every contact is now kept per server instance
-// and topped up with only new or touched contacts (createdAt / lastActivityAt), with a full re-read every 30 minutes.
+// and topped up with only new or touched contacts (createdAt / lastActivityAt), with a full re-read every 6 hours
+// (Dec 10 2026: was 30 minutes; the bot adds leads all day through a long-running local server, ~570 reads each time).
 type Reach = { id: string; phone: string; email: string; link: string };
 let reachCache: { fullAt: number; syncedAt: Timestamp; rows: Map<string, Reach> } | null = null;
 const toReach = (d: FirebaseFirestore.DocumentSnapshot): Reach => ({ id: d.id, phone: String(d.get("phone") ?? ""), email: String(d.get("email") ?? ""), link: String(d.get("link") ?? "") });
@@ -47,7 +48,7 @@ const toReach = (d: FirebaseFirestore.DocumentSnapshot): Reach => ({ id: d.id, p
 async function reachIndex(): Promise<Reach[]> {
   const col = adminDb().collection(CONTACTS);
   const startedAt = Timestamp.now();
-  if (!reachCache || Date.now() - reachCache.fullAt > 30 * 60_000) {
+  if (!reachCache || Date.now() - reachCache.fullAt > 6 * 3600_000) {
     const all = await col.select("phone", "email", "link").get();
     reachCache = { fullAt: Date.now(), syncedAt: startedAt, rows: new Map(all.docs.map((d) => [d.id, toReach(d)])) };
   } else {
