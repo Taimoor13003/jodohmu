@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { signOut } from "firebase/auth";
+import { clearDeskCache } from "@/lib/desk-cache";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -51,16 +52,29 @@ function NotificationBell() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Newest createdAt on screen: polls after the first load ask only for newer ones (QUOTA, Dec 10 2026)
+  const newest = useRef<string | null>(null);
   const fetchNotifications = useCallback(async () => {
     const current = auth.currentUser;
     if (!current) return;
     try {
       const token = await current.getIdToken();
-      const res = await fetch("/api/admin/notifications", { headers: { Authorization: `Bearer ${token}` } });
+      const since = newest.current;
+      const res = await fetch(`/api/admin/notifications${since ? `?since=${encodeURIComponent(since)}` : ""}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) return;
       const data = await res.json() as { notifications: AdminNotification[]; unreadCount: number };
-      setNotifications(data.notifications);
-      setUnreadCount(data.unreadCount);
+      if (data.notifications[0]?.createdAt) newest.current = data.notifications[0].createdAt;
+      if (!since) {
+        setNotifications(data.notifications);
+        setUnreadCount(data.unreadCount);
+      } else if (data.notifications.length) {
+        setNotifications(prev => {
+          const ids = new Set(data.notifications.map(n => n.id));
+          const merged = [...data.notifications, ...prev.filter(n => !ids.has(n.id))].slice(0, 50);
+          setUnreadCount(merged.filter(n => !n.read).length);
+          return merged;
+        });
+      }
     } catch { /* silent */ }
   }, []);
 
@@ -351,7 +365,7 @@ function Topbar({ onToggle, onMenuHover, onMenuLeave }: {
   const router = useRouter();
 
   const handleLogout = async () => {
-    await signOut(auth);
+    await clearDeskCache(); await signOut(auth);
     router.push("/login");
   };
 
@@ -526,7 +540,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         onClose={close}
         onSidebarEnter={handleSidebarEnter}
         onSidebarLeave={handleSidebarLeave}
-        onLogout={async () => { await signOut(auth); router.push("/login"); }}
+        onLogout={async () => { await clearDeskCache(); await signOut(auth); router.push("/login"); }}
         role={role}
         permissions={permissions}
       />

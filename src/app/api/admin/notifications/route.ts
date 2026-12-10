@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Timestamp } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
 
 async function requireAdmin(req: NextRequest) {
@@ -14,8 +15,13 @@ export async function GET(req: NextRequest) {
   try {
     if (!(await requireAdmin(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    // Only the newest 50 (single-field index, no composite needed): reading the whole collection on every poll used up the quota
-    const snap = await adminDb().collection("admin_notifications").orderBy("createdAt", "desc").limit(50).get();
+    // Only the newest 50 (single-field index, no composite needed): reading the whole collection on every poll used up the quota.
+    // QUOTA (Dec 10 2026): the bell polls every 2 minutes per open admin tab; with `since` it gets only newer ones
+    // (1 read when there is nothing new instead of 50).
+    const sinceMs = Date.parse(req.nextUrl.searchParams.get("since") ?? "");
+    let query = adminDb().collection("admin_notifications").orderBy("createdAt", "desc");
+    if (Number.isFinite(sinceMs)) query = query.where("createdAt", ">", Timestamp.fromMillis(sinceMs));
+    const snap = await query.limit(50).get();
     const notifications = snap.docs
       .map(doc => {
         const data = doc.data();

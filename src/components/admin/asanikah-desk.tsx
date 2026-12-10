@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { auth } from "@/lib/firebase";
+import { readDeskCache, writeDeskCache } from "@/lib/desk-cache";
 import { useLanguage } from "@/context/LanguageContext";
 import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Clock, Hand, Heart, Inbox, MessageCircle, RefreshCw, Search, XCircle } from "lucide-react";
 
@@ -73,6 +74,9 @@ const STATUS: Record<string, { en: string; id: string; bg: string; fg: string }>
 const OPEN = ["team_review", "requested", "waiting_profile", "sent", "reminded", "owner_yes", "both_yes"];
 // what a person can record from the Update form, in the order work usually goes
 const SET_STATUS = ["sent", "team_declined", "reminded", "owner_yes", "both_yes", "owner_no", "asker_no", "no_answer", "unreachable", "blocked", "connected", "team_review"];
+type DeskData = { scope: "all" | "rishta"; me: string; rishtas: Rishta[]; profiles: Profile[]; chats: Chat[]; now: string };
+// A full load (~600 reads) at most this often; in between, opening or refreshing the desk reads only what changed
+const FULL_LOAD_MS = 6 * 60 * 60_000;
 type Draft = { id: string; status: string; note: string; toldAsker: boolean; toldOwner: boolean };
 
 const fmt = (iso: string | null) => iso ? new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
@@ -86,7 +90,7 @@ function ago(iso: string | null, now: number) {
 
 export default function AsanikahDesk() {
   const { lang: uiLang } = useLanguage();
-  const [data, setData] = useState<{ scope: "all" | "rishta"; me: string; rishtas: Rishta[]; profiles: Profile[]; chats: Chat[]; now: string } | null>(null);
+  const [data, setData] = useState<DeskData | null>(null);
   const rishtaOnly = data?.scope === "rishta";
   const lang = rishtaOnly ? "en" : uiLang; // Saqib reads English
   const t = (en: string, id: string) => (lang === "id" ? id : en);
@@ -101,14 +105,22 @@ export default function AsanikahDesk() {
   const [loading, setLoading] = useState(false);
 
   // After the first full load, refreshes ask only for what changed (QUOTA, Dec 9 2026: a full load is ~600 reads).
-  // A full load still runs every hour, to pick up a lead's details edited elsewhere.
+  // A full load still runs every 6 hours, to pick up a lead's details edited elsewhere.
   const synced = useRef<{ at: string; fullAt: number } | null>(null);
   const load = useCallback(async () => {
     const user = auth.currentUser; if (!user) return;
     setLoading(true); setError("");
     try {
+      // First load on this visit: start from what this browser kept from the last visit (QUOTA, Dec 10 2026)
+      if (!synced.current) {
+        const cached = await readDeskCache<{ data: DeskData; synced: { at: string; fullAt: number } }>(`asanikah:${user.uid}`);
+        if (cached && Date.now() - cached.synced.fullAt < FULL_LOAD_MS) {
+          setData(prev => prev ?? cached.data);
+          synced.current = cached.synced;
+        }
+      }
       const s = synced.current;
-      const delta = s && Date.now() - s.fullAt < 60 * 60_000;
+      const delta = s && Date.now() - s.fullAt < FULL_LOAD_MS;
       const res = await fetch(`/api/admin/asanikah${delta ? `?since=${encodeURIComponent(s.at)}` : ""}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       const next = await res.json();
@@ -133,6 +145,11 @@ export default function AsanikahDesk() {
   // No automatic refresh (Taimoor, Dec 9 2026): loads when opened, when Refresh is pressed and after a save.
   // The 5-minute refresh and the reload on every tab switch used up the free Firestore quota.
   useEffect(() => { load(); }, [load]);
+  // Keep what is on screen (including your own saves) for the next visit
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (data && synced.current && uid) void writeDeskCache(`asanikah:${uid}`, { data, synced: synced.current });
+  }, [data]);
 
   const save = async () => {
     const user = auth.currentUser; if (!user || !draft) return;

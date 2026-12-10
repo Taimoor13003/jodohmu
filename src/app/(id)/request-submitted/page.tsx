@@ -51,7 +51,8 @@ export default function RequestSubmittedPage() {
     if (role === "admin" || role === "worker") { router.replace("/admin"); return; }
     if (role === "asanikah") { router.replace("/admin/asanikah"); return; }
     void checkStatus();
-    const interval = window.setInterval(() => void checkStatus(), 30_000);
+    // only while the page is in view: a tab left open in the background polling all day adds up on the Firestore quota
+    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void checkStatus(); }, 60_000);
     return () => window.clearInterval(interval);
   }, [checkStatus, loading, role, router, user]);
 

@@ -12,6 +12,8 @@ import { TeamScheduleView, type DeskMe } from "./team-schedule";
 import { SlotPicker, type Slot } from "./day-view";
 import { InsightsView } from "./insights";
 import { BoardView } from "./board";
+import { auth } from "@/lib/firebase";
+import { readDeskCache, writeDeskCache } from "@/lib/desk-cache";
 
 type DeskData = {
   today: string;
@@ -20,6 +22,9 @@ type DeskData = {
   team: CallDeskMember[];
   me: DeskMe;
 };
+
+// A full load (1,000+ reads) at most this often; in between, opening or refreshing the desk reads only what changed
+const FULL_LOAD_MS = 6 * 60 * 60_000;
 
 type Tab = "today" | "calendar" | "contacts" | "board" | "team" | "history" | "insights";
 
@@ -72,9 +77,17 @@ export function CallDeskApp() {
   }, [fetchRange, rangeKey]);
 
   const load = useCallback(async () => {
+    // First load on this visit: start from what this browser kept from the last visit (QUOTA, Dec 10 2026)
+    if (!synced.current && auth.currentUser) {
+      const cached = await readDeskCache<{ data: DeskData; synced: { at: string; range: string; fullAt: number } }>(`calldesk:${auth.currentUser.uid}`);
+      if (cached && Date.now() - cached.synced.fullAt < FULL_LOAD_MS) {
+        setData((prev) => prev ?? cached.data);
+        synced.current = cached.synced;
+      }
+    }
     const s = synced.current;
-    // a new date range, or an hour since the last full load (catches edits that left no activity), reads everything
-    if (!s || s.range !== rangeKey || Date.now() - s.fullAt > 60 * 60_000) return loadFull();
+    // a new date range, or 6 hours since the last full load (catches edits that left no activity), reads everything
+    if (!s || s.range !== rangeKey || Date.now() - s.fullAt > FULL_LOAD_MS) return loadFull();
     setRefreshing(true);
     try {
       const delta = await callDeskFetch<{ syncedAt: string; today: string; contacts: CallDeskContact[]; activity: CallDeskActivity[] }>(
@@ -104,6 +117,12 @@ export function CallDeskApp() {
   }, [fetchRange, rangeKey, loadFull]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Keep what is on screen (including your own edits) for the next visit
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (data && synced.current && uid) void writeDeskCache(`calldesk:${uid}`, { data, synced: synced.current });
+  }, [data]);
 
   // Links from elsewhere (Subpages) open straight on one contact: /admin/calls?contact=…
   useEffect(() => {
