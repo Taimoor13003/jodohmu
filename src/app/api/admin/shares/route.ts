@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 import { adminDb } from "@/lib/firebase-admin";
-import { authenticateTeam, canManageCandidate } from "@/lib/team-access";
+import { authenticateTeam, canManageCandidate, hasPermission } from "@/lib/team-access";
 import { questionsSchema } from "@/lib/share-questions";
 import { candidateDisplayName, normalizeAudiences } from "@/lib/share-sections";
 import { defaultAvatarFor } from "@/lib/share-avatars";
@@ -63,7 +63,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
       docs = sortNewestFirst((await col.where("candidateIds", "array-contains", candidateId).get()).docs);
-    } else if (actor.role !== "admin") {
+    } else if (actor.role !== "admin" && !(await hasPermission(actor, "all_profiles"))) {
+      // Workers who manage all profiles see every link, including ones Claude or teammates made
       docs = sortNewestFirst((await col.where("createdBy", "==", actor.uid).get()).docs);
     } else {
       docs = (await col.orderBy("createdAt", "desc").limit(300).get()).docs;
