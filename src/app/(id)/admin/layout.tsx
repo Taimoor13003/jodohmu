@@ -60,7 +60,7 @@ function NotificationBell() {
     try {
       const token = await current.getIdToken();
       const since = newest.current;
-      const res = await fetch(`/api/admin/notifications${since ? `?since=${encodeURIComponent(since)}` : ""}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/admin/notifications?v=2${since ? `&since=${encodeURIComponent(since)}` : ""}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) return;
       const data = await res.json() as { notifications: AdminNotification[]; unreadCount: number };
       if (data.notifications[0]?.createdAt) newest.current = data.notifications[0].createdAt;

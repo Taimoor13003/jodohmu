@@ -13,6 +13,10 @@ async function requireAdmin(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
+    // QUOTA (Dec 10 2026): a tab still running the Dec 8 page polls the bell every 60 s around the clock and re-reads
+    // the newest 50 each time (~73k reads a day, more than the whole free quota). Only the current page sends v=2;
+    // anything older is refused before any Firestore read, and picks the bell up again once it is reloaded.
+    if (req.nextUrl.searchParams.get("v") !== "2") return NextResponse.json({ error: "This page is out of date. Please reload it." }, { status: 409 });
     if (!(await requireAdmin(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     // Only the newest 50 (single-field index, no composite needed): reading the whole collection on every poll used up the quota.
