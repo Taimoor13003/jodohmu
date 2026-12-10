@@ -8,6 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { LEAD_PREFIX, autoValues, findPage, suggestPages, type CardPerson, type SocialPageKey } from "@/lib/social";
 import { authFetch } from "@/components/admin/share-api";
+import { auth } from "@/lib/firebase";
+import { readDeskCache, writeDeskCache } from "@/lib/desk-cache";
 import { SocialComposer, type PostRow } from "./social-post-panel";
 import SocialHub, { type HubData } from "./social-hub";
 import SocialStories from "./social-stories";
@@ -136,8 +138,14 @@ function ClientCards({ page, lang, selectedId, onSelect }: {
 
   const load = useCallback(async (fresh = false) => {
     try {
-      const data = await authFetch<{ posts: PostRow[]; profiles: CardPerson[]; threadsSync?: { through: string; chats: number } | null }>(`/api/admin/social?page=${page}${fresh ? "&fresh=1" : ""}`);
-      setProfiles(data.profiles);
+      // QUOTA (Dec 10 2026): the people list (every client + 1,000 leads) is kept in the browser for 30 minutes, so opening
+      // Subpages or switching page reads only that page's posts. Your own changes still ask for a fresh list.
+      const key = `subpages-people:${auth.currentUser?.uid ?? ""}`;
+      const kept = fresh ? null : await readDeskCache<{ at: number; people: CardPerson[] }>(key);
+      const keep = kept && Date.now() - kept.at < 30 * 60_000 ? kept.people : null;
+      const data = await authFetch<{ posts: PostRow[]; profiles: CardPerson[] | null; threadsSync?: { through: string; chats: number } | null }>(`/api/admin/social?page=${page}${fresh ? "&fresh=1" : ""}${keep ? "&people=0" : ""}`);
+      if (data.profiles) void writeDeskCache(key, { at: Date.now(), people: data.profiles });
+      setProfiles(data.profiles ?? keep ?? []);
       setThreadsSync(data.threadsSync ?? null);
       setPosts(data.posts);
       setError(null);

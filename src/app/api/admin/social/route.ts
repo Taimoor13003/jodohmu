@@ -88,11 +88,14 @@ export async function GET(req: NextRequest) {
   if (page && findPage(page)) {
     const [postSnap, profiles, threadsSync] = await Promise.all([
       db.collection(SOCIAL_POSTS).where("page", "==", page).get(),
-      listCardPeople(params.get("fresh") === "1"),
+      // QUOTA (Dec 10 2026): the people list is ~1,400 reads; Subpages keeps it in the browser and sends people=0 while it's fresh
+      params.get("people") === "0" ? Promise.resolve(null) : listCardPeople(params.get("fresh") === "1"),
       inboxSync(findPage(page)!.key),
     ]);
-    // Stories Instagram was still processing go up as soon as they're ready
-    const waiting = postSnap.docs.filter((d) => ["publishing", "waiting"].includes(d.data().storyStatus));
+    // Stories Instagram was still processing go up as soon as they're ready. QUOTA (Dec 10 2026): only ones touched in the
+    // last day; an old stuck one made every listing re-read all of the page's posts.
+    const recent = (d: FirebaseFirestore.QueryDocumentSnapshot) => (d.get("updatedAt")?.toMillis?.() ?? 0) > Date.now() - 24 * 3600_000;
+    const waiting = postSnap.docs.filter((d) => recent(d) && ["publishing", "waiting"].includes(d.data().storyStatus));
     await Promise.all(waiting.map((d) => finishAutoStory(d.ref).catch(() => null)));
     const posts = waiting.length ? await Promise.all(postSnap.docs.map(async (d) => (await d.ref.get()).data()!)) : postSnap.docs.map((d) => d.data());
     return NextResponse.json({ connected: Boolean(metaToken()), posts: posts.map(toPost), profiles, threadsSync });
