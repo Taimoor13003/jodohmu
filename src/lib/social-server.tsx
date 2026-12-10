@@ -1347,7 +1347,7 @@ async function autoStory(ref: FirebaseFirestore.DocumentReference, deadline: num
     if (!claimed) return;
     // Loaded here: both modules import this file
     const [{ metaAccount }, stories] = await Promise.all([import("@/lib/meta-social"), import("@/lib/social-stories")]);
-    const card = (await stories.storyCards(claimed.page as string)).find((c) => c.candidateId === claimed.candidateId);
+    const card = stories.storyCardOf(claimed);
     const media = card?.media[0];
     if (!media) throw new Error("No picture or video to put on the story.");
     const acct = await metaAccount(claimed.handle as string);

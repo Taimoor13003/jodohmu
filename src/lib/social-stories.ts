@@ -230,14 +230,17 @@ export async function listStories(account: string, acct: MetaAccount | null): Pr
 // Client cards already on this page's Instagram, ready to go up as a story: a Reel as its video, a carousel as its slides
 export async function storyCards(account: string): Promise<StoryCard[]> {
   const snap = await adminDb().collection(SOCIAL_POSTS).where("page", "==", account).where("status", "==", "published").get();
-  return snap.docs.map((d) => {
-    const x = d.data();
+  return snap.docs.map((d) => storyCardOf(d.data())).filter((c) => c.media.length).sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+}
+
+// One post's story card, from the post itself. QUOTA (Dec 10 2026): the auto story after every profile post used to read
+// every published post of the page (~200 reads, again on each "is it done?" check) just to find this one.
+export function storyCardOf(x: FirebaseFirestore.DocumentData): StoryCard {
     const images = ((x.imageUrls as string[] | undefined) ?? []).filter(ours);
     const media: StoryMedia[] = x.format === "reel" && ours(x.videoUrl)
       ? [{ kind: "video", url: x.videoUrl, thumbUrl: images[0] ?? null }]
       : images.map((url) => ({ kind: "image" as const, url: shaped("image", url), thumbUrl: null }));
     return { candidateId: x.candidateId as string, code: (x.code as string) ?? "", candidateName: (x.candidateName as string) ?? "", at: iso(x.publishedAt), media };
-  }).filter((c) => c.media.length).sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
 }
 
 // What the story was for, in the team's words; never shown on Instagram
