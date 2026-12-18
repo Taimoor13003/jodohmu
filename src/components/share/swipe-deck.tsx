@@ -20,7 +20,7 @@ const ACTIONS_SPACE = 116;
 /** the photo fills the whole card; the actions float over its foot and the details scroll up from below */
 const PHOTO_SHARE = "100%";
 /** how much of a photo we'll crop away before letterboxing it instead */
-const MAX_CROP = 0.28;
+const MAX_CROP = 0.45;
 
 /** The handful of facts worth reading before any table. */
 const GLANCE: { field: string; icon: LucideIcon }[] = [
