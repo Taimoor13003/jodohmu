@@ -236,7 +236,8 @@ export function projectProfile(input: ProjectInput): ProjectedProfile {
     if (isShowableField(candidate, field)) data[field] = candidate[field];
   }
 
-  const realName = candidateDisplayName(candidate);
+  // Recipients only ever see a first name; the full name stays with the team.
+  const realName = candidateDisplayName(candidate).split(/\s+/)[0] ?? "";
   const nameHidden = !rule.showName || !realName;
   const photoIndexes = selectedPhotoIndexes(candidate, input.photoSelection);
 

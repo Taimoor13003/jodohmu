@@ -17,8 +17,8 @@ const FLING_DISTANCE = 110;
 const FLING_VELOCITY = 550;
 /** room reserved at the bottom of the screen for the floating actions */
 const ACTIONS_SPACE = 116;
-/** photo height as a share of the card; the details peek in below and the whole card scrolls */
-const PHOTO_SHARE = "84%";
+/** the photo fills the whole card; the actions float over its foot and the details scroll up from below */
+const PHOTO_SHARE = "100%";
 /** how much of a photo we'll crop away before letterboxing it instead */
 const MAX_CROP = 0.28;
 
@@ -162,7 +162,7 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, note }: {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[72%]"
           style={{ background: `linear-gradient(to top, ${T.roseDeep}F5 0%, ${T.roseDeep}D9 20%, ${T.roseDeep}73 46%, transparent 100%)` }}
         />
-        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6" style={{ textShadow: "0 1px 10px rgba(76,31,53,0.5)" }}>
+        <div className="absolute inset-x-0 bottom-0 px-5 pt-5 sm:px-6" style={{ paddingBottom: ACTIONS_SPACE + 4, textShadow: "0 1px 10px rgba(76,31,53,0.5)" }}>
           <h2 className="text-[28px] leading-[1.1] text-white sm:text-[32px]" style={{ fontFamily: serif }}>
             {profileTitle(profile, lang)}
           </h2>
@@ -191,7 +191,7 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, note }: {
       {/* ── everything the team allowed this viewer to see ──
           at least one card tall, so even a short profile scrolls the photo fully away */}
       <div className="relative" style={{ minHeight: "100%" }}>
-        <div className="px-5 pb-10 pt-4" style={{ background: T.card }}>
+        <div className="px-5 pt-4" style={{ background: T.card, paddingBottom: ACTIONS_SPACE + 24 }}>
           {note && (
             <div className="mb-4 rounded-xl px-3.5 py-3" style={{ background: T.paperBlue }}>
               <p className="whitespace-pre-line text-[12.5px] leading-[1.65]" style={{ color: T.body }}>{note}</p>
@@ -433,8 +433,8 @@ export function SwipeDeck({
         </div>
       )}
 
-      {/* the card fills the screen, minus room for the actions */}
-      <div className="absolute inset-x-0 top-0 mx-auto px-3 pt-2 sm:px-4" style={{ bottom: ACTIONS_SPACE, maxWidth: 470 }}>
+      {/* the card fills the screen; the actions float over its foot */}
+      <div className="absolute inset-x-0 top-0 mx-auto px-3 pt-2 sm:px-4" style={{ bottom: 10, maxWidth: 470 }}>
         <div className="relative h-full w-full">
           {next && (
             <motion.div className="absolute inset-0" style={{ scale: nextScale, opacity: nextOpacity, y: nextLift }}>
@@ -483,8 +483,8 @@ export function SwipeDeck({
       </div>
 
       {/* floating actions */}
-      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center pb-5 pt-2">
-        <div className="flex items-center gap-5">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center pb-5 pt-2">
+        <div className="pointer-events-auto flex items-center gap-5">
           <button
             onClick={onUndo}
             disabled={!canUndo}
@@ -511,7 +511,7 @@ export function SwipeDeck({
             <Heart className="h-7 w-7 fill-current text-white" />
           </button>
         </div>
-        <p className="mt-2.5 text-center text-[11.5px]" style={{ color: T.faint }}>
+        <p className="mt-2.5 rounded-full px-3 py-1 text-center text-[11.5px]" style={{ color: T.muted, background: "rgba(255,255,255,0.82)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}>
           {lang === "id" ? "Geser ke kanan bila cocok, ke kiri bila belum." : "Swipe right if it feels right, left if not."}
         </p>
       </div>
