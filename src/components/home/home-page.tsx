@@ -565,7 +565,7 @@ export default function HomePage() {
           </div>
         </AnimatedSection>
 
-        <AnimatedSection className={`relative w-full overflow-hidden bg-[#fffaf7] py-20 md:py-28 lg:py-32 ${lang === "en" ? "max-md:pb-40" : ""}`}>
+        <AnimatedSection className="relative w-full overflow-hidden bg-[#fffaf7] py-20 md:py-28 lg:py-32 max-md:pb-40">
           <div className="absolute -right-28 top-12 h-96 w-96 rounded-full bg-[#f8dfe6]/70 blur-3xl" />
           <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-[#e1ebff]/75 blur-3xl" />
           <div className="container relative grid gap-12 px-4 md:px-6 lg:grid-cols-[1fr_0.92fr] lg:items-center lg:gap-20">
@@ -616,9 +616,9 @@ export default function HomePage() {
           </div>
         </AnimatedSection>
 
-        {lang === "en" && <InternationalSection />}
+        <InternationalSection lang={lang === "en" ? "en" : "id"} />
 
-        <AnimatedSection className={`relative w-full overflow-hidden bg-[#f5f8ff] py-20 md:py-28 lg:py-32 ${lang === "en" ? "max-md:pt-40" : ""}`}>
+        <AnimatedSection className="relative w-full overflow-hidden bg-[#f5f8ff] py-20 md:py-28 lg:py-32 max-md:pt-40">
           <div className="absolute -left-24 top-12 h-72 w-72 rounded-full bg-[#dce7fc]/80 blur-3xl" />
           <div className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#f8dfe6]/70 blur-3xl" />
           <div className="container relative grid gap-12 px-4 md:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:items-center lg:gap-16">
