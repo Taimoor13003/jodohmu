@@ -34,7 +34,17 @@ const guideHrefs = {
   joble: "/blog/joble-jodohmu-table",
   trends: "/blog/tren-menikah-dengan-wna",
   family: "/blog/perkenalan-pertama-dan-keluarga",
+  marrying: "/en/blog/marrying-in-indonesia-as-a-foreigner",
 };
+
+// English-only guides, so only the English page shows them
+const countryGuides = [
+  { country: "Pakistan", href: "/en/blog/marry-an-indonesian-from-pakistan" },
+  { country: "Saudi Arabia", href: "/en/blog/marry-an-indonesian-from-saudi-arabia" },
+  { country: "UAE", href: "/en/blog/marry-an-indonesian-from-the-uae" },
+  { country: "Turkey", href: "/en/blog/marry-an-indonesian-from-turkey" },
+  { country: "USA", href: "/en/blog/marry-an-indonesian-from-the-usa" },
+];
 
 // Shared by /pricing/international (Indonesian) and /en/pricing/international (English)
 const copy = {
@@ -147,6 +157,7 @@ const copy = {
     guidesLabel: "Read before you decide",
     guidesTitle: "Guides for marrying across borders",
     guides: [
+      { key: "marrying", title: "Marrying in Indonesia as a foreigner", desc: "The documents, the embassy letter, the visa and the wedding, step by step for any nationality." },
       { key: "international", title: "How Jodohmu facilitates marriage across borders", desc: "The full international process, from onboarding to meeting in Indonesia." },
       { key: "joble", title: "Joble: what a planned meeting looks like", desc: "Facilitators, guests, food, and how the format is agreed with both people." },
       { key: "trends", title: "Are more Indonesians marrying foreigners?", desc: "What the official data says, and the practical steps to prepare." },
@@ -766,6 +777,21 @@ export function InternationalPricing({ lang }: { lang: Lang }) {
                   <ArrowRight className="mt-1 h-5 w-5 shrink-0 text-[#80a3df] transition group-hover:translate-x-1 group-hover:text-[#c62d5c]" />
                 </Link>
               ))}
+              {lang === "en" && (
+                <div className="rounded-3xl border border-[#dce5f5] bg-[#f7faff] p-6 sm:p-7">
+                  <h3 className="text-base font-extrabold leading-6 text-[#102457]">Guides for your country</h3>
+                  <p className="mt-1.5 text-sm leading-6 text-[#65718a]">Embassy papers, visas and honest advice, written for where you live.</p>
+                  <ul className="mt-4 flex flex-wrap gap-2">
+                    {countryGuides.map((guide) => (
+                      <li key={guide.href}>
+                        <Link href={guide.href} className="inline-flex min-h-[40px] items-center rounded-full border border-[#dce5f5] bg-white px-4 text-sm font-bold text-[#2d69ce] transition hover:border-[#efadc1] hover:text-[#c62d5c]">
+                          {guide.country}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
         </section>

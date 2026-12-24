@@ -723,6 +723,36 @@
     }
   },
   "blogArticle": {
+    "marryingInIndonesia": {
+      "tag": "Guide",
+      "title": "Marrying in Indonesia as a Foreigner",
+      "subtitle": "The documents, the offices, the visa and the honest pros and cons, for readers from any country."
+    },
+    "marryIndonesianPakistan": {
+      "tag": "Pakistan",
+      "title": "Marrying an Indonesian as a Pakistani",
+      "subtitle": "The embassy's NOC checklist, papers to prepare at home, the visa, and bringing your wife to Pakistan."
+    },
+    "marryIndonesianSaudiArabia": {
+      "tag": "Saudi Arabia",
+      "title": "Marrying an Indonesian from Saudi Arabia",
+      "subtitle": "The marriage permit for citizens, the route for expats, health tests, visas and family life."
+    },
+    "marryIndonesianUae": {
+      "tag": "UAE",
+      "title": "Marrying an Indonesian from the UAE",
+      "subtitle": "For Emiratis and expats in Dubai or Abu Dhabi: permission, papers, where to marry and family visas."
+    },
+    "marryIndonesianTurkey": {
+      "tag": "Turkey",
+      "title": "Marrying an Indonesian as a Turkish Citizen",
+      "subtitle": "The certificate of capacity to marry, the wedding, registering it in Turkey and the residence permit."
+    },
+    "marryIndonesianUsa": {
+      "tag": "USA",
+      "title": "Marrying an Indonesian as an American",
+      "subtitle": "The $50 embassy statement, the wedding, what the spouse visa costs and how long it takes."
+    },
     "datingAppVsBiroJodoh": {
       "tag": "Guide",
       "title": "Dating Apps vs Matchmaking: Which Actually Leads to Marriage?",

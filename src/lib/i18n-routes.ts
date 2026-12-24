@@ -23,7 +23,7 @@ const PAGE_PAIRS: Record<string, string> = {
 };
 
 const ID_TO_EN: Record<string, string> = { ...PAGE_PAIRS };
-for (const post of blogPosts) if (post.enSlug) ID_TO_EN[post.slug] = post.enSlug;
+for (const post of blogPosts) if (post.enSlug && !post.enOnly) ID_TO_EN[post.slug] = post.enSlug;
 
 const EN_TO_ID: Record<string, string> = Object.fromEntries(Object.entries(ID_TO_EN).map(([id, en]) => [en, id]));
 
@@ -40,7 +40,9 @@ export const absoluteUrl = (path: string) => (path === "/" ? siteUrl : `${siteUr
 // Where the language switcher sends the visitor
 export function switchLanguagePath(pathname: string, target: Lang): string {
   if (target === "en") return isEnglishPath(pathname) ? pathname : toEnglishPath(pathname) ?? "/en";
-  return isEnglishPath(pathname) ? toIndonesianPath(pathname) ?? "/" : pathname;
+  if (!isEnglishPath(pathname)) return pathname;
+  // English-only posts have no Indonesian twin, so they go to the Indonesian blog
+  return toIndonesianPath(pathname) ?? (pathname.startsWith("/en/blog/") ? "/blog" : "/");
 }
 
 // Rewrites an internal link for English pages; leaves anything without an English twin alone

@@ -2,6 +2,8 @@ export type BlogPost = {
   slug: string;
   // English URL under /en/blog; posts without one are Indonesian-only
   enSlug?: string;
+  // English-only post (guides for readers abroad): slug and enSlug are the same /en/blog URL and there is no Indonesian twin
+  enOnly?: boolean;
   articleKey: string;
   // Card copy for the English listing when the English page uses a different article
   enArticleKey?: string;
@@ -12,6 +14,12 @@ export type BlogPost = {
 };
 
 export const blogPosts: BlogPost[] = [
+  { slug: "/en/blog/marrying-in-indonesia-as-a-foreigner", enSlug: "/en/blog/marrying-in-indonesia-as-a-foreigner", enOnly: true, articleKey: "blogArticle.marryingInIndonesia", datePublished: "2026-12-24", dateModified: "2026-12-24", heroImage: "/images/blog/marrying-in-indonesia-hero.jpg", readTime: 9 },
+  { slug: "/en/blog/marry-an-indonesian-from-pakistan", enSlug: "/en/blog/marry-an-indonesian-from-pakistan", enOnly: true, articleKey: "blogArticle.marryIndonesianPakistan", datePublished: "2026-12-24", dateModified: "2026-12-24", heroImage: "/images/blog/marry-indonesian-pakistan-hero.jpg", readTime: 9 },
+  { slug: "/en/blog/marry-an-indonesian-from-saudi-arabia", enSlug: "/en/blog/marry-an-indonesian-from-saudi-arabia", enOnly: true, articleKey: "blogArticle.marryIndonesianSaudiArabia", datePublished: "2026-12-24", dateModified: "2026-12-24", heroImage: "/images/blog/marry-indonesian-saudi-arabia-hero.jpg", readTime: 9 },
+  { slug: "/en/blog/marry-an-indonesian-from-the-uae", enSlug: "/en/blog/marry-an-indonesian-from-the-uae", enOnly: true, articleKey: "blogArticle.marryIndonesianUae", datePublished: "2026-12-24", dateModified: "2026-12-24", heroImage: "/images/blog/marry-indonesian-uae-hero.jpg", readTime: 9 },
+  { slug: "/en/blog/marry-an-indonesian-from-turkey", enSlug: "/en/blog/marry-an-indonesian-from-turkey", enOnly: true, articleKey: "blogArticle.marryIndonesianTurkey", datePublished: "2026-12-24", dateModified: "2026-12-24", heroImage: "/images/blog/marry-indonesian-turkey-hero.jpg", readTime: 9 },
+  { slug: "/en/blog/marry-an-indonesian-from-the-usa", enSlug: "/en/blog/marry-an-indonesian-from-the-usa", enOnly: true, articleKey: "blogArticle.marryIndonesianUsa", datePublished: "2026-12-24", dateModified: "2026-12-24", heroImage: "/images/blog/marry-indonesian-usa-hero.jpg", readTime: 10 },
   { slug: "/blog/menikah-lagi-setelah-cerai", enSlug: "/en/blog/remarrying-after-divorce", articleKey: "blogArticle.menikahLagiSetelahCerai", datePublished: "2026-11-23", dateModified: "2026-11-23", heroImage: "/images/blog/menikah-lagi-hero.png", readTime: 10 },
   { slug: "/blog/dating-app-vs-biro-jodoh", enSlug: "/en/blog/dating-apps-vs-matchmaking", articleKey: "blogArticle.datingAppVsBiroJodoh", datePublished: "2026-10-25", dateModified: "2026-10-25", heroImage: "/images/blog/default-article-hero.png", readTime: 12 },
   { slug: "/blog/cara-kerja-jodohmu", enSlug: "/en/blog/how-jodohmu-works", articleKey: "blogArticle.caraKerjaJodohmu", datePublished: "2026-10-25", dateModified: "2026-10-25", heroImage: "/images/blog/apa-itu-jodohmu-hero.png", readTime: 13 },
@@ -46,8 +54,11 @@ export const blogPosts: BlogPost[] = [
   },
 ];
 
+// What each language's listing and "read next" may show
+export const postsForLang = (lang: "id" | "en"): BlogPost[] => blogPosts.filter((post) => (lang === "en" ? post.enSlug : !post.enOnly));
+
 export const getRelatedPosts = (currentSlug: string, count = 3, lang: "id" | "en" = "id"): BlogPost[] => {
-  const pool = lang === "en" ? blogPosts.filter((post) => post.enSlug) : blogPosts;
+  const pool = postsForLang(lang);
   const others = pool.filter((post) => post.slug !== currentSlug);
   const startIndex = pool.findIndex((post) => post.slug === currentSlug);
   const rotated = [

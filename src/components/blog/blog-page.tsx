@@ -4,15 +4,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { blogPosts } from "@/lib/blog-posts";
+import { postsForLang, type BlogPost } from "@/lib/blog-posts";
 
 const defaultHeroImage = "/images/blog/default-article-hero.png";
 
 export function BlogPage() {
   const { t, lang, localize } = useLanguage();
-  // English listing shows only posts that have an English page
-  const posts = lang === "en" ? blogPosts.filter((post) => post.enSlug) : blogPosts;
-  const cardKey = (post: (typeof blogPosts)[number]) => (lang === "en" && post.enArticleKey) || post.articleKey;
+  const posts = postsForLang(lang);
+  const cardKey = (post: BlogPost) => (lang === "en" && post.enArticleKey) || post.articleKey;
   const locale = lang === "id" ? "id-ID" : "en-US";
   const formatDate = (date: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${date}T00:00:00`));
   const readTimeLabel = (minutes: number) => (lang === "id" ? `${minutes} menit baca` : `${minutes} min read`);

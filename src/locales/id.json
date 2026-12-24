@@ -727,6 +727,36 @@
     }
   },
   "blogArticle": {
+    "marryingInIndonesia": {
+      "tag": "Panduan",
+      "title": "Menikah di Indonesia sebagai Warga Negara Asing",
+      "subtitle": "Dokumen, kantor yang perlu didatangi, visa, serta sisi baik dan sulitnya, untuk pembaca dari negara mana pun."
+    },
+    "marryIndonesianPakistan": {
+      "tag": "Pakistan",
+      "title": "Menikah dengan Orang Indonesia bagi Warga Pakistan",
+      "subtitle": "Daftar syarat NOC dari kedutaan, berkas dari rumah, visa, dan membawa istri ke Pakistan."
+    },
+    "marryIndonesianSaudiArabia": {
+      "tag": "Arab Saudi",
+      "title": "Menikah dengan Orang Indonesia dari Arab Saudi",
+      "subtitle": "Izin menikah bagi warga Saudi, jalur bagi ekspatriat, tes kesehatan, visa, dan kehidupan keluarga."
+    },
+    "marryIndonesianUae": {
+      "tag": "UEA",
+      "title": "Menikah dengan Orang Indonesia dari UEA",
+      "subtitle": "Untuk warga Emirat dan ekspatriat di Dubai atau Abu Dhabi: izin, berkas, tempat menikah, dan visa keluarga."
+    },
+    "marryIndonesianTurkey": {
+      "tag": "Turki",
+      "title": "Menikah dengan Orang Indonesia bagi Warga Turki",
+      "subtitle": "Surat kecakapan menikah, pernikahan, pencatatan di Turki, dan izin tinggal."
+    },
+    "marryIndonesianUsa": {
+      "tag": "AS",
+      "title": "Menikah dengan Orang Indonesia bagi Warga Amerika",
+      "subtitle": "Pernyataan di kedutaan, pernikahan, serta biaya dan lama proses visa pasangan."
+    },
     "datingAppVsBiroJodoh": {
       "tag": "Panduan",
       "title": "Dating App vs Biro Jodoh: Mana yang Benar-Benar Membawa ke Pernikahan?",

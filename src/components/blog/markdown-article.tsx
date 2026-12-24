@@ -10,7 +10,7 @@ import { getRelatedPosts } from "@/lib/blog-posts";
 type ArticleQuote = { arabic?: string; translation: string; reference: string };
 type ArticleSection = { heading: string; paragraphs: string[]; list?: string[]; quotes?: ArticleQuote[]; image?: string; imageAlt?: string };
 type ArticleFaq = { question: string; answer: string };
-type ArticleContent = { tag: string; title: string; summary: string; author: string; date: string; readTime: string; heroImage?: string; heroImageAlt?: string; sections: ArticleSection[]; faqs?: ArticleFaq[]; ctaTitle: string; ctaBody: string };
+type ArticleContent = { tag: string; title: string; summary: string; author: string; date: string; readTime: string; heroImage?: string; heroImageAlt?: string; sections: ArticleSection[]; faqs?: ArticleFaq[]; ctaTitle: string; ctaBody: string; whatsappMessage?: string };
 // relatedSlug is the post's Indonesian slug; on English pages related links go to the English twins
 type MarkdownArticleProps = { content: Record<"id" | "en", ArticleContent>; relatedSlug?: string };
 const whatsappMessage = { id: "Halo Jodohmu, saya ingin memahami Joble dan paket yang cocok untuk saya.", en: "Hello Jodohmu, I'd like to understand Joble and which package suits me." };
@@ -33,7 +33,7 @@ export function MarkdownArticle({ content, relatedSlug }: MarkdownArticleProps) 
   const { lang, t, localize } = useLanguage();
   const article = content[lang];
   const relatedPosts = relatedSlug ? getRelatedPosts(relatedSlug, 3, lang) : [];
-  const whatsappHref = "https://wa.me/628138858595?text=" + encodeURIComponent(whatsappMessage[lang]);
+  const whatsappHref = "https://wa.me/628138858595?text=" + encodeURIComponent(article.whatsappMessage ?? whatsappMessage[lang]);
   const inline = (text: string) => renderInlineText(text, localize);
   const heroImage = article.heroImage ?? defaultHeroImage;
   const tableOfContentsLabel = lang === "id" ? "Daftar Isi" : "Table of Contents";
