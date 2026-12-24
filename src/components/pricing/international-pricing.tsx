@@ -44,6 +44,10 @@ const countryGuides = [
   { country: "UAE", href: "/en/blog/marry-an-indonesian-from-the-uae" },
   { country: "Turkey", href: "/en/blog/marry-an-indonesian-from-turkey" },
   { country: "USA", href: "/en/blog/marry-an-indonesian-from-the-usa" },
+  { country: "India", href: "/en/blog/marry-an-indonesian-from-india" },
+  { country: "Australia", href: "/en/blog/marry-an-indonesian-from-australia" },
+  { country: "Maldives", href: "/en/blog/marry-an-indonesian-from-the-maldives" },
+  { country: "Morocco", href: "/en/blog/marry-an-indonesian-from-morocco" },
 ];
 
 // Shared by /pricing/international (Indonesian) and /en/pricing/international (English)

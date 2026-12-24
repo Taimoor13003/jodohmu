@@ -748,6 +748,26 @@
       "title": "Marrying an Indonesian as a Turkish Citizen",
       "subtitle": "The certificate of capacity to marry, the wedding, registering it in Turkey and the residence permit."
     },
+    "marryIndonesianIndia": {
+      "tag": "India",
+      "title": "Marrying an Indonesian as an Indian Citizen",
+      "subtitle": "The single status certificate, the embassy NOC, registering the marriage properly and living in India."
+    },
+    "marryIndonesianAustralia": {
+      "tag": "Australia",
+      "title": "Marrying an Indonesian as an Australian",
+      "subtitle": "The CNI, the wedding, whether Australia recognises it, and what the partner visa really costs."
+    },
+    "marryIndonesianMaldives": {
+      "tag": "Maldives",
+      "title": "Marrying an Indonesian from the Maldives",
+      "subtitle": "Family Court approval, the wedding, the registration deadline and the marriage visa."
+    },
+    "marryIndonesianMorocco": {
+      "tag": "Morocco",
+      "title": "Marrying an Indonesian as a Moroccan",
+      "subtitle": "Single status papers, the Moudawana rules, the three-month deposit and residence for your spouse."
+    },
     "marryIndonesianUsa": {
       "tag": "USA",
       "title": "Marrying an Indonesian as an American",

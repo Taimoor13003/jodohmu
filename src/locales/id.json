@@ -752,6 +752,26 @@
       "title": "Menikah dengan Orang Indonesia bagi Warga Turki",
       "subtitle": "Surat kecakapan menikah, pernikahan, pencatatan di Turki, dan izin tinggal."
     },
+    "marryIndonesianIndia": {
+      "tag": "India",
+      "title": "Menikah dengan Orang Indonesia bagi Warga India",
+      "subtitle": "Surat status lajang, NOC kedutaan, pencatatan pernikahan yang benar, dan tinggal di India."
+    },
+    "marryIndonesianAustralia": {
+      "tag": "Australia",
+      "title": "Menikah dengan Orang Indonesia bagi Warga Australia",
+      "subtitle": "Surat CNI, pernikahan, pengakuan di Australia, dan biaya visa pasangan yang sebenarnya."
+    },
+    "marryIndonesianMaldives": {
+      "tag": "Maladewa",
+      "title": "Menikah dengan Orang Indonesia dari Maladewa",
+      "subtitle": "Izin Family Court, pernikahan, batas waktu pencatatan, dan visa pernikahan."
+    },
+    "marryIndonesianMorocco": {
+      "tag": "Maroko",
+      "title": "Menikah dengan Orang Indonesia bagi Warga Maroko",
+      "subtitle": "Surat status lajang, aturan Moudawana, batas tiga bulan, dan izin tinggal pasangan."
+    },
     "marryIndonesianUsa": {
       "tag": "AS",
       "title": "Menikah dengan Orang Indonesia bagi Warga Amerika",
