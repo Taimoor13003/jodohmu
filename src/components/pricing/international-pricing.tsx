@@ -34,20 +34,19 @@ const guideHrefs = {
   joble: "/blog/joble-jodohmu-table",
   trends: "/blog/tren-menikah-dengan-wna",
   family: "/blog/perkenalan-pertama-dan-keluarga",
-  marrying: "/en/blog/marrying-in-indonesia-as-a-foreigner",
+  marrying: "/blog/menikah-dengan-wna-di-indonesia",
 };
 
-// English-only guides, so only the English page shows them
 const countryGuides = [
-  { country: "Pakistan", href: "/en/blog/marry-an-indonesian-from-pakistan" },
-  { country: "Saudi Arabia", href: "/en/blog/marry-an-indonesian-from-saudi-arabia" },
-  { country: "UAE", href: "/en/blog/marry-an-indonesian-from-the-uae" },
-  { country: "Turkey", href: "/en/blog/marry-an-indonesian-from-turkey" },
-  { country: "USA", href: "/en/blog/marry-an-indonesian-from-the-usa" },
-  { country: "India", href: "/en/blog/marry-an-indonesian-from-india" },
-  { country: "Australia", href: "/en/blog/marry-an-indonesian-from-australia" },
-  { country: "Maldives", href: "/en/blog/marry-an-indonesian-from-the-maldives" },
-  { country: "Morocco", href: "/en/blog/marry-an-indonesian-from-morocco" },
+  { country: { id: "Pakistan", en: "Pakistan" }, href: "/blog/menikah-dengan-orang-pakistan" },
+  { country: { id: "Arab Saudi", en: "Saudi Arabia" }, href: "/blog/menikah-dengan-orang-arab-saudi" },
+  { country: { id: "UEA", en: "UAE" }, href: "/blog/menikah-dengan-orang-uni-emirat-arab" },
+  { country: { id: "Turki", en: "Turkey" }, href: "/blog/menikah-dengan-orang-turki" },
+  { country: { id: "Amerika", en: "USA" }, href: "/blog/menikah-dengan-orang-amerika" },
+  { country: { id: "India", en: "India" }, href: "/blog/menikah-dengan-orang-india" },
+  { country: { id: "Australia", en: "Australia" }, href: "/blog/menikah-dengan-orang-australia" },
+  { country: { id: "Maladewa", en: "Maldives" }, href: "/blog/menikah-dengan-orang-maladewa" },
+  { country: { id: "Maroko", en: "Morocco" }, href: "/blog/menikah-dengan-orang-maroko" },
 ];
 
 // Shared by /pricing/international (Indonesian) and /en/pricing/international (English)
@@ -160,6 +159,8 @@ const copy = {
     localCta: "View local packages",
     guidesLabel: "Read before you decide",
     guidesTitle: "Guides for marrying across borders",
+    countryGuidesTitle: "Guides for your country",
+    countryGuidesBody: "Embassy papers, visas and honest advice, written for where you live.",
     guides: [
       { key: "marrying", title: "Marrying in Indonesia as a foreigner", desc: "The documents, the embassy letter, the visa and the wedding, step by step for any nationality." },
       { key: "international", title: "How Jodohmu facilitates marriage across borders", desc: "The full international process, from onboarding to meeting in Indonesia." },
@@ -292,7 +293,10 @@ const copy = {
     localCta: "Lihat paket lokal",
     guidesLabel: "Baca sebelum memutuskan",
     guidesTitle: "Panduan menikah lintas negara",
+    countryGuidesTitle: "Panduan menurut negara",
+    countryGuidesBody: "Surat kedutaan, visa, dan saran jujur menurut asal calon pasangan.",
     guides: [
+      { key: "marrying", title: "Menikah dengan WNA di Indonesia", desc: "Dokumen, surat kedutaan, visa, dan pencatatan nikah, langkah demi langkah." },
       { key: "international", title: "Cara Jodohmu mendampingi pernikahan lintas negara", desc: "Proses internasional lengkap, dari onboarding hingga bertemu di Indonesia." },
       { key: "joble", title: "Joble: seperti apa pertemuan yang direncanakan", desc: "Fasilitator, pendamping, makanan, dan cara format disepakati kedua pihak." },
       { key: "trends", title: "Benarkah makin banyak yang menikah dengan WNA?", desc: "Apa kata data resmi, dan langkah praktis untuk bersiap." },
@@ -781,21 +785,19 @@ export function InternationalPricing({ lang }: { lang: Lang }) {
                   <ArrowRight className="mt-1 h-5 w-5 shrink-0 text-[#80a3df] transition group-hover:translate-x-1 group-hover:text-[#c62d5c]" />
                 </Link>
               ))}
-              {lang === "en" && (
-                <div className="rounded-3xl border border-[#dce5f5] bg-[#f7faff] p-6 sm:p-7">
-                  <h3 className="text-base font-extrabold leading-6 text-[#102457]">Guides for your country</h3>
-                  <p className="mt-1.5 text-sm leading-6 text-[#65718a]">Embassy papers, visas and honest advice, written for where you live.</p>
-                  <ul className="mt-4 flex flex-wrap gap-2">
-                    {countryGuides.map((guide) => (
-                      <li key={guide.href}>
-                        <Link href={guide.href} className="inline-flex min-h-[40px] items-center rounded-full border border-[#dce5f5] bg-white px-4 text-sm font-bold text-[#2d69ce] transition hover:border-[#efadc1] hover:text-[#c62d5c]">
-                          {guide.country}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <div className="rounded-3xl border border-[#dce5f5] bg-[#f7faff] p-6 sm:p-7">
+                <h3 className="text-base font-extrabold leading-6 text-[#102457]">{c.countryGuidesTitle}</h3>
+                <p className="mt-1.5 text-sm leading-6 text-[#65718a]">{c.countryGuidesBody}</p>
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {countryGuides.map((guide) => (
+                    <li key={guide.href}>
+                      <Link href={href(guide.href)} className="inline-flex min-h-[40px] items-center rounded-full border border-[#dce5f5] bg-white px-4 text-sm font-bold text-[#2d69ce] transition hover:border-[#efadc1] hover:text-[#c62d5c]">
+                        {guide.country[lang]}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </section>

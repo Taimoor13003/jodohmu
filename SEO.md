@@ -61,12 +61,15 @@ without a concrete, diagnosed reason.
   from the `en` half of the same JSON in `src/content/blog/`; the search title
   and description for each live in that file. New posts get an Indonesian slug
   and an English slug from the start.
-- **English-only posts** (country guides for readers abroad, Dec 2026) set
-  `enOnly: true` in `src/lib/blog-posts.ts`, with `slug` and `enSlug` both the
-  `/en/blog/...` URL. They get no hreflang pair, stay off the Indonesian blog,
-  and the language switcher sends their readers to `/blog`. They quote embassy
-  and immigration rules, so re-check the facts and the "checked on" date about
-  twice a year.
+- **Marriage guides** (one general, nine by country, Dec 2026) exist in both
+  languages. The Indonesian half is written for Indonesians marrying someone
+  from that country, not translated line by line, and renders from
+  `src/app/(id)/blog/[slug]/page.tsx`, which holds its search title and
+  description. They quote embassy and immigration rules, so re-check the facts
+  in both halves and the "checked on" date about twice a year.
+- **English-only posts:** none today. To add one, set `enOnly: true` in
+  `src/lib/blog-posts.ts` with `slug` and `enSlug` both the `/en/blog/...` URL;
+  it gets no hreflang pair and stays off the Indonesian blog.
 - **`src/locales/id.json` must contain every key `en.json` has.** `t()` falls
   back to English when an id key is missing — a missing key silently ships
   English text into an Indonesian page.

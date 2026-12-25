@@ -32,67 +32,66 @@ import marryIndonesianMorocco from "@/content/blog/marry-an-indonesian-from-moro
 
 // English twins of the Indonesian posts, keyed by Indonesian slug. The URL comes
 // from enSlug in blog-posts.ts; title and description are the search snippet.
-// English-only guides (enOnly) are keyed by their /en/blog URL and have no "id" half.
 type ArticleJson = typeof apaItuJodohmu;
 type EnglishPost = { content: ArticleJson; title: string; description: string; keywords?: string[] };
 
 const englishPosts: Record<string, EnglishPost> = {
-  "/en/blog/marrying-in-indonesia-as-a-foreigner": {
-    content: marryingInIndonesia as unknown as ArticleJson,
+  "/blog/menikah-dengan-wna-di-indonesia": {
+    content: marryingInIndonesia as ArticleJson,
     title: "Marrying in Indonesia as a Foreigner: Documents and Steps",
     description: "How a foreigner marries in Indonesia: the documents, the embassy letter, KUA or civil registry, visas, costs, the common mistakes, and the good and hard sides.",
     keywords: ["marrying in Indonesia as a foreigner", "how to marry an Indonesian", "documents to marry in Indonesia", "certificate of no impediment Indonesia", "KUA marriage foreigner", "marry an Indonesian woman", "Indonesia marriage requirements for foreigners"],
   },
-  "/en/blog/marry-an-indonesian-from-pakistan": {
-    content: marryIndonesianPakistan as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-pakistan": {
+    content: marryIndonesianPakistan as ArticleJson,
     title: "Marrying an Indonesian as a Pakistani: NOC and Documents",
     description: "How a Pakistani marries in Indonesia: the Pakistan Embassy NOC checklist, MOFA attestation, visa, second marriage rules, and bringing your wife to Pakistan.",
     keywords: ["marry in Indonesia as a Pakistani", "Pakistani marrying Indonesian", "NOC for marriage Pakistan Embassy Jakarta", "marry Indonesian girl from Pakistan", "Indonesian wife Pakistan visa", "Indonesia visa for Pakistani"],
   },
-  "/en/blog/marry-an-indonesian-from-saudi-arabia": {
-    content: marryIndonesianSaudiArabia as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-arab-saudi": {
+    content: marryIndonesianSaudiArabia as ArticleJson,
     title: "Marrying an Indonesian from Saudi Arabia: Permit and Papers",
     description: "For Saudi citizens and expats in the Kingdom: the Interior Ministry marriage permit, who can't get one, health tests, papers, visas and family life afterwards.",
     keywords: ["Saudi marrying Indonesian", "Saudi marriage permit foreigner", "marry Indonesian from Saudi Arabia", "Saudi permission to marry non-Saudi", "Indonesian wife Saudi Arabia", "expat in Saudi marry Indonesian"],
   },
-  "/en/blog/marry-an-indonesian-from-the-uae": {
-    content: marryIndonesianUae as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-uni-emirat-arab": {
+    content: marryIndonesianUae as ArticleJson,
     title: "Marrying an Indonesian from the UAE: Emiratis and Expats",
     description: "For Emiratis and expats in Dubai or Abu Dhabi: which embassy gives your papers, attestation without apostille, where to marry, and sponsoring your spouse.",
     keywords: ["marry Indonesian from UAE", "Emirati marrying Indonesian", "expat in Dubai marry Indonesian", "Indonesian wife UAE visa", "marriage certificate attestation Indonesia UAE", "marry in Indonesia from Dubai"],
   },
-  "/en/blog/marry-an-indonesian-from-turkey": {
-    content: marryIndonesianTurkey as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-turki": {
+    content: marryIndonesianTurkey as ArticleJson,
     title: "Marrying an Indonesian as a Turkish Citizen: Full Guide",
     description: "How a Turk marries an Indonesian: evlenme ehliyet belgesi, visa-free entry limits, reporting within 30 days, marrying in Turkey and the residence permit.",
     keywords: ["Turkish man marrying Indonesian", "marry Indonesian from Turkey", "evlenme ehliyet belgesi Endonezya", "Endonezyalı ile evlilik", "Turkish Embassy Jakarta marriage", "Indonesian wife Turkey residence permit"],
   },
-  "/en/blog/marry-an-indonesian-from-the-usa": {
-    content: marryIndonesianUsa as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-amerika": {
+    content: marryIndonesianUsa as ArticleJson,
     title: "Marrying an Indonesian as an American: Steps and Spouse Visa",
     description: "How a US citizen marries in Indonesia: the $50 embassy statement, the religion rule, documents, spouse visa costs and timing, scams, and the good and hard sides.",
     keywords: ["American marrying Indonesian", "marry an Indonesian as a US citizen", "US Embassy Jakarta marriage", "certificate of no impediment US Embassy Jakarta", "Indonesian spouse visa USA", "K-1 visa Indonesia"],
   },
-  "/en/blog/marry-an-indonesian-from-india": {
-    content: marryIndonesianIndia as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-india": {
+    content: marryIndonesianIndia as ArticleJson,
     title: "Marrying an Indonesian as an Indian: Papers and OCI Card",
     description: "How an Indian citizen marries an Indonesian: single status certificate, embassy NOC, registering the marriage so India accepts it, X-2 visa and OCI card.",
     keywords: ["Indian marrying Indonesian", "marry an Indonesian from India", "NOC for marriage Indian Embassy Jakarta", "Indian man Indonesian woman marriage", "OCI card Indonesian wife", "Foreign Marriage Act Indonesia"],
   },
-  "/en/blog/marry-an-indonesian-from-australia": {
-    content: marryIndonesianAustralia as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-australia": {
+    content: marryIndonesianAustralia as ArticleJson,
     title: "Marrying an Indonesian as an Australian: CNI and Visa Costs",
     description: "How an Australian marries in Indonesia: the CNI and which consulate to use, whether Australia recognises it, 2026 partner visa costs and waiting times.",
     keywords: ["Australian marrying Indonesian", "getting married in Bali Australian", "CNI Indonesia Australian", "certificate of no impediment Bali", "partner visa Indonesian wife Australia", "partner visa cost 2026"],
   },
-  "/en/blog/marry-an-indonesian-from-the-maldives": {
-    content: marryIndonesianMaldives as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-maladewa": {
+    content: marryIndonesianMaldives as ArticleJson,
     title: "Marrying an Indonesian from the Maldives: Papers and Rules",
     description: "How a Maldivian marries an Indonesian: Family Court approval first, the registration deadline, the MVR 15,000 rule, marriage visa, and advice for expats.",
     keywords: ["Maldivian marrying Indonesian", "marry an Indonesian from the Maldives", "Family Court Maldives foreign marriage", "register overseas marriage Maldives", "Maldives marriage visa", "Indonesian wife Maldives"],
   },
-  "/en/blog/marry-an-indonesian-from-morocco": {
-    content: marryIndonesianMorocco as unknown as ArticleJson,
+  "/blog/menikah-dengan-orang-maroko": {
+    content: marryIndonesianMorocco as ArticleJson,
     title: "Marrying an Indonesian as a Moroccan: Papers and Residence",
     description: "How a Moroccan marries an Indonesian: single status papers, Moudawana rules, the three-month deposit, marrying in Morocco and the spouse residence card.",
     keywords: ["Moroccan marrying Indonesian", "marry an Indonesian from Morocco", "mariage marocain indonésienne", "mariage mixte Maroc Indonésie", "Moroccan Embassy Jakarta marriage", "Moudawana marriage abroad"],
