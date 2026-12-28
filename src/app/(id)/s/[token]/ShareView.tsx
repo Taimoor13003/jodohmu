@@ -376,7 +376,7 @@ export default function ShareView({ token }: { token: string }) {
   }, [index, profiles.length, data, stage.kind]);
 
   /* ── engagement: visible seconds per profile + photo opens ── */
-  const beacon = useCallback((body: { slot: number; seconds?: number; photo?: boolean; capture?: CaptureKind }) => {
+  const beacon = useCallback((body: { slot: number; seconds?: number; photo?: boolean; audio?: boolean; capture?: CaptureKind }) => {
     const url = `/api/share/${encodeURIComponent(token)}/activity`;
     const payload = JSON.stringify(body);
     try {
@@ -592,6 +592,7 @@ export default function ShareView({ token }: { token: string }) {
             onUndo={undo}
             canUndo={decided.length > 0}
             onCaptureAttempt={kind => beacon({ slot: profiles[index]?.slot ?? -1, capture: kind })}
+            onPlayAudio={slot => beacon({ slot, audio: true })}
             onOpenPhoto={(slot, photoIndex) => {
               setLightbox({ slot, index: photoIndex });
               beacon({ slot, photo: true });

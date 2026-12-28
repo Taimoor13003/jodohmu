@@ -69,6 +69,7 @@ export interface ShareViewerRow {
     /** keyed by profile slot ("0".."4") or "decision" */
     stepSeconds: Record<string, number>;
     photoViews: number;
+    audioPlays: number;
   };
   answered: boolean;
 }

@@ -165,7 +165,7 @@ function ShareRow({ share, lang, onChanged, onOpenDetails }: {
         </span>
         <span className="flex items-center gap-1.5"><Users className="h-3 w-3" />{share.viewerCount} {t("orang", "people")}</span>
         <span className="flex items-center gap-1.5"><SlidersHorizontal className="h-3 w-3" />
-          {shown.fields.length} {t("data", "fields")} · {shown.showName ? t("nama", "name") : t("tanpa nama", "no name")} · {shown.showPhotos ? t("foto", "photos") : t("tanpa foto", "no photos")}
+          {shown.fields.length} {t("data", "fields")} · {shown.showName ? t("nama", "name") : t("tanpa nama", "no name")} · {shown.showPhotos ? t("foto", "photos") : t("tanpa foto", "no photos")}{shown.showAudio && ` · ${t("rekaman", "audio")}`}
         </span>
         {share.questionnaire.enabled && (
           <span className="flex items-center gap-1.5 font-semibold" style={{ color: share.responseCount ? C.green : C.label }}>
@@ -491,6 +491,7 @@ function ShareDetailsDrawer({ shareId, lang, onClose, onChanged }: {
                         <span>{t("Terakhir", "Last")}: <strong style={{ color: C.body }}>{relativeTime(v.lastAt, lang)}</strong></span>
                         <span>{t("Waktu", "Time")}: <strong style={{ color: C.body }}>{formatDuration(v.engagement.seconds, lang)}</strong></span>
                         <span className="flex items-center gap-1"><ImageIcon className="h-3 w-3" /><strong style={{ color: C.body }}>{v.engagement.photoViews}</strong> {t("foto", "photos")}</span>
+                        {v.engagement.audioPlays > 0 && <span>{t("Rekaman diputar", "Audio played")}: <strong style={{ color: C.body }}>{v.engagement.audioPlays}×</strong></span>}
                         {(detail?.views ?? []).some(e => e.capture && e.viewerKey === v.key) && (
                           <span className="flex items-center gap-1 font-semibold" style={{ color: "#B91C1C" }}>
                             <Camera className="h-3 w-3" />

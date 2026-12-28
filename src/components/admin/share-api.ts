@@ -24,3 +24,11 @@ export function formatDateTime(iso: string | null, lang: "id" | "en"): string {
     day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
   });
 }
+
+/** A profile's recording, for playback inside the admin. */
+export async function loadTeamAudio(candidateId: string, clipId: string): Promise<Blob> {
+  const token = await auth.currentUser?.getIdToken();
+  const res = await fetch(`/api/admin/candidate/${candidateId}/audio/${clipId}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error("Audio unavailable");
+  return res.blob();
+}

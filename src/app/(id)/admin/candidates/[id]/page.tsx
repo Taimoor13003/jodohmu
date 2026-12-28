@@ -14,7 +14,9 @@ import SharePanel from "@/components/admin/share-panel";
 import CandidateInvite from "@/components/admin/candidate-invite";
 import MatchSuggestionsCard from "@/components/admin/match-suggestions";
 import SocialPostPanel from "@/components/admin/social-post-panel";
+import { EnglishAudioCard } from "@/components/admin/english-audio-card";
 import { ageFromDob } from "@/lib/age";
+import { readAudioClips } from "@/lib/english-audio";
 import {
   MapPin, Briefcase, GraduationCap, CheckCircle2, Heart,
   Brain, ClipboardList, ChevronLeft, ChevronRight, Eye, EyeOff,
@@ -2148,6 +2150,14 @@ else imgs.forEach(function(i){if(i.complete)dp();else{i.onload=dp;i.onerror=dp}}
               }
             </div>
 
+
+            <EnglishAudioCard
+              candidateId={id}
+              clips={readAudioClips(data)}
+              canEdit={canEdit}
+              lang={lang}
+              onChange={clips => setData(prev => ({ ...prev, englishAudio: clips }))}
+            />
 
             {/* ── Status Profil ─────────────────────────────────────────── */}
             <Card>

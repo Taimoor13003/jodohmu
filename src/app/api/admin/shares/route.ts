@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
   const input = parsed.data;
 
   const audiences = normalizeAudiences(input.audiences);
-  if (audiences.candidate.fields.length === 0 && !audiences.candidate.showName && !audiences.candidate.showPhotos) {
+  if (audiences.candidate.fields.length === 0 && !audiences.candidate.showName && !audiences.candidate.showPhotos && !audiences.candidate.showAudio) {
     return NextResponse.json({ error: "Choose at least one thing to show" }, { status: 400 });
   }
 

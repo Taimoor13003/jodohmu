@@ -8,6 +8,7 @@
 
 import type { AvatarVariant } from "@/lib/share-avatars";
 import { withLiveAge } from "@/lib/age";
+import { readAudioClips } from "@/lib/english-audio";
 
 export interface ShareSection {
   key: string;
@@ -92,6 +93,8 @@ export interface AudienceRule {
   fields: string[];
   showName: boolean;
   showPhotos: boolean;
+  /** English recordings. Off unless ticked: a voice can give the name away. */
+  showAudio: boolean;
 }
 export type Audiences = Record<AudienceTier, AudienceRule>;
 
@@ -110,7 +113,7 @@ export type AudiencePreset = "brief" | "standard" | "full";
 export const AUDIENCE_PRESETS: { key: AudiencePreset; labelId: string; labelEn: string; hintId: string; hintEn: string }[] = [
   { key: "brief", labelId: "Ringkas", labelEn: "Brief", hintId: "Ringkasan & tentang saya, tanpa nama dan foto", hintEn: "Summary & about, no name or photos" },
   { key: "standard", labelId: "Standar", labelEn: "Standard", hintId: "Tanpa nama, foto, karir, dan keluarga", hintEn: "No name, photos, career or family" },
-  { key: "full", labelId: "Lengkap", labelEn: "Full", hintId: "Semua data, nama, dan foto", hintEn: "Everything, with name and photos" },
+  { key: "full", labelId: "Lengkap", labelEn: "Full", hintId: "Semua data, nama, foto, dan rekaman", hintEn: "Everything, with name, photos and audio" },
 ];
 
 const BRIEF_SECTIONS = ["ringkasan", "tentang-saya"];
@@ -123,9 +126,9 @@ export function presetAudiences(preset: AudiencePreset): Audiences {
   const fields = SHARE_SECTIONS.filter(s => sections.includes(s.key)).flatMap(s => s.fields);
   const open = preset === "full";
   return normalizeAudiences({
-    public: { fields: summary, showName: false, showPhotos: false },
-    member: { fields, showName: open, showPhotos: open },
-    candidate: { fields, showName: open, showPhotos: open },
+    public: { fields: summary, showName: false, showPhotos: false, showAudio: false },
+    member: { fields, showName: open, showPhotos: open, showAudio: open },
+    candidate: { fields, showName: open, showPhotos: open, showAudio: open },
   });
 }
 
@@ -135,7 +138,7 @@ export function presetAudiences(preset: AudiencePreset): Audiences {
  */
 export function normalizeAudiences(input: Audiences): Audiences {
   const out = {} as Audiences;
-  let carried: AudienceRule = { fields: [], showName: false, showPhotos: false };
+  let carried: AudienceRule = { fields: [], showName: false, showPhotos: false, showAudio: false };
   for (const tier of AUDIENCE_TIERS) {
     const rule = input[tier] ?? carried;
     const wanted = new Set([...carried.fields, ...rule.fields].filter(isShareableField));
@@ -143,6 +146,7 @@ export function normalizeAudiences(input: Audiences): Audiences {
       fields: SHAREABLE_FIELDS.filter(f => wanted.has(f)),
       showName: carried.showName || !!rule.showName,
       showPhotos: carried.showPhotos || !!rule.showPhotos,
+      showAudio: carried.showAudio || !!rule.showAudio,
     };
     out[tier] = next;
     carried = next;
@@ -164,6 +168,8 @@ export interface ProjectedProfile {
   avatar: AvatarVariant;
   data: Record<string, unknown>;
   photos: { index: number; src: string }[];
+  /** English recordings this viewer may play. */
+  audio: { id: string; seconds: number; src: string }[];
   /** The link hides photos from this viewer (drives the "photo not shown" question). */
   photosHidden: boolean;
   /** How much more the highest tier would reveal — counts only, never values. */
@@ -180,6 +186,7 @@ export interface ProjectInput {
   photoSelection: number[] | null;
   anonymousLabel: string;
   photoSrc: (index: number) => string;
+  audioSrc: (clipId: string) => string;
 }
 
 /** What the admin editor stores for "not answered" — never worth a row on a link. */
@@ -250,6 +257,9 @@ export function projectProfile(input: ProjectInput): ProjectedProfile {
     avatar: input.avatar,
     data,
     photos: rule.showPhotos ? photoIndexes.map(index => ({ index, src: input.photoSrc(index) })) : [],
+    audio: rule.showAudio
+      ? readAudioClips(candidate).map(c => ({ id: c.id, seconds: Number(c.seconds) || 0, src: input.audioSrc(c.id) }))
+      : [],
     photosHidden: !rule.showPhotos || photoIndexes.length === 0,
     locked: {
       fields: lockedFields,

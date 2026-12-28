@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import {
-  Briefcase, CalendarHeart, GraduationCap, Heart, Lock, MapPin, Ruler, RotateCcw, Sparkles, X, type LucideIcon,
+  Briefcase, CalendarHeart, GraduationCap, Heart, Lock, MapPin, Mic, Ruler, RotateCcw, Sparkles, X, type LucideIcon,
 } from "lucide-react";
 import { LONG_FORM_FIELDS, fieldLabel, type Lang } from "@/lib/share-display";
 import type { ProjectedProfile } from "@/lib/share-sections";
+import { formatClock } from "@/lib/english-audio";
+import { AudioBlock } from "./audio-player";
 import { ProfileAvatar } from "./avatars";
 import { BRAND_GRADIENT, GeometricPattern, T, serif } from "./share-theme";
 import { formatField, formatLocation, profileSections, profileTitle } from "./profile-card";
@@ -33,11 +35,12 @@ const GLANCE: { field: string; icon: LucideIcon }[] = [
 
 /* ── one card: the photo, then everything this viewer is allowed to see ── */
 
-function CardFace({ profile, lang, interactive, onOpenPhoto, note }: {
+function CardFace({ profile, lang, interactive, onOpenPhoto, onPlayAudio, note }: {
   profile: ProjectedProfile;
   lang: Lang;
   interactive: boolean;
   onOpenPhoto?: (index: number) => void;
+  onPlayAudio?: () => void;
   note?: string;
 }) {
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -46,6 +49,7 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, note }: {
   const [fit, setFit] = useState<"cover" | "contain">("cover");
   const frame = useRef<HTMLDivElement | null>(null);
   const photoEl = useRef<HTMLImageElement | null>(null);
+  const audioEl = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setPhotoIndex(0);
@@ -185,6 +189,18 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, note }: {
               ))}
             </div>
           )}
+          {/* the recordings sit below the photo, so say here that they exist */}
+          {profile.audio.length > 0 && (
+            <button
+              type="button"
+              onClick={() => audioEl.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+              className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[12.5px] font-bold"
+              style={{ color: T.rose, textShadow: "none" }}
+            >
+              <Mic className="h-3.5 w-3.5" />
+              {lang === "id" ? "Dengarkan bahasa Inggrisnya" : "Hear their English"} · {formatClock(profile.audio.reduce((sum, a) => sum + a.seconds, 0))}
+            </button>
+          )}
         </div>
       </div>
 
@@ -207,6 +223,12 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, note }: {
                 ? "Foto dibagikan setelah ada ketertarikan kedua pihak."
                 : "Photos are shared once there is mutual interest."}
             </p>
+          )}
+
+          {profile.audio.length > 0 && (
+            <div ref={audioEl} className="mb-5">
+              <AudioBlock clips={profile.audio} lang={lang} onPlay={onPlayAudio} />
+            </div>
           )}
 
           {/* the few facts worth reading first */}
@@ -287,13 +309,14 @@ export type CaptureKind = "printscreen" | "shortcut" | "print" | "gesture";
 /* ── the deck: fills whatever space its parent gives it ── */
 
 export function SwipeDeck({
-  profiles, index, lang, onDecide, onOpenPhoto, onUndo, canUndo, askQuestions, note, onCaptureAttempt,
+  profiles, index, lang, onDecide, onOpenPhoto, onPlayAudio, onUndo, canUndo, askQuestions, note, onCaptureAttempt,
 }: {
   profiles: ProjectedProfile[];
   index: number;
   lang: Lang;
   onDecide: (decision: Decision) => void;
   onOpenPhoto: (slot: number, index: number) => void;
+  onPlayAudio: (slot: number) => void;
   onUndo: () => void;
   canUndo: boolean;
   /** matchmaking decks ask "cocok / belum"; promotion decks just browse */
@@ -463,7 +486,7 @@ export function SwipeDeck({
             transition={{ type: "spring", stiffness: 240, damping: 26 }}
           >
             <div className={cardShell} style={{ boxShadow: shellShadow }}>
-              <CardFace profile={profile} lang={lang} interactive note={note} onOpenPhoto={i => onOpenPhoto(profile.slot, i)} />
+              <CardFace profile={profile} lang={lang} interactive note={note} onOpenPhoto={i => onOpenPhoto(profile.slot, i)} onPlayAudio={() => onPlayAudio(profile.slot)} />
             </div>
 
             <motion.div

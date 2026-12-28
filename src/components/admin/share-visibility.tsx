@@ -13,7 +13,8 @@ import { AvatarSwatch } from "@/components/share/avatars";
 import { ProfileCard } from "@/components/share/profile-card";
 import { fieldLabel } from "@/lib/share-display";
 import type { ShareSummary } from "@/lib/share-types";
-import { authFetch } from "./share-api";
+import { readAudioClips } from "@/lib/english-audio";
+import { authFetch, loadTeamAudio } from "./share-api";
 
 type Lang = "id" | "en";
 
@@ -136,7 +137,7 @@ export function VisibilityFields({
     onAudiences(normalizeAudiences(next));
   };
 
-  const setFlag = (flag: "showName" | "showPhotos", tier: AudienceTier, on: boolean) => {
+  const setFlag = (flag: "showName" | "showPhotos" | "showAudio", tier: AudienceTier, on: boolean) => {
     const rank = tierRank(tier);
     const next = JSON.parse(JSON.stringify(audiences)) as Audiences;
     AUDIENCE_TIERS.forEach((tt, i) => {
@@ -152,6 +153,8 @@ export function VisibilityFields({
     const next = current.includes(index) ? current.filter(i => i !== index) : [...current, index].sort((a, b) => a - b);
     onPhotoSelection({ ...photoSelection, [candidate.id]: next.length === all.length ? null : next });
   };
+
+  const audioNames = candidates.filter(c => readAudioClips(c.data).length > 0).map(c => c.name);
 
   /** A field nobody in this link has answered shows nothing, whatever is ticked. */
   const isEmpty = (field: string) => candidates.length > 0 && !candidates.some(c => isShowableField(c.data, field));
@@ -205,6 +208,9 @@ export function VisibilityFields({
             {([
               ["showName", t("Nama asli", "Real name"), t("Bila tidak dicentang, tampil sebagai “Kandidat 1”.", "When off, shown as “Candidate 1”.")],
               ["showPhotos", t("Foto", "Photos"), t("Bila tidak dicentang, avatar pengganti yang tampil.", "When off, the stand-in avatar is shown.")],
+              ["showAudio", t("Rekaman bahasa Inggris", "English audio"), audioNames.length
+                ? t(`Ada untuk: ${audioNames.join(", ")}. Kandidat mungkin menyebut namanya di rekaman.`, `Available for: ${audioNames.join(", ")}. They may say their name in it.`)
+                : t("Belum ada rekaman di profil ini.", "No recordings on these profiles yet.")],
             ] as const).map(([flag, label, hint]) => (
               <tr key={flag} style={{ borderTop: `1px solid ${C.divider}` }}>
                 <td className="px-4 py-2.5">
@@ -361,6 +367,7 @@ export function VisibilityPreview({
         photoSelection: photoSelection[candidate.id] ?? null,
         anonymousLabel: `PREVIEW-${slot + 1}`,
         photoSrc: i => candidate.photoUrls[i],
+        audioSrc: () => "",
       })
     : null;
 
@@ -379,7 +386,7 @@ export function VisibilityPreview({
       </div>
       <div className="p-4 sm:p-6">
         {preview ? (
-          <ProfileCard profile={preview} lang={lang} position={{ index: slot, total: candidates.length }} />
+          <ProfileCard key={candidate.id} loadAudio={clipId => loadTeamAudio(candidate.id, clipId)} profile={preview} lang={lang} position={{ index: slot, total: candidates.length }} />
         ) : (
           <p className="py-10 text-center text-[13px]" style={{ color: C.muted }}>{t("Tambahkan profil untuk melihat pratinjau.", "Add a profile to see a preview.")}</p>
         )}
@@ -426,7 +433,7 @@ export function ShareVisibilityEditor({ share, lang, onClose, onSaved }: {
 
   const save = async () => {
     const top = audiences.candidate;
-    if (!top.fields.length && !top.showName && !top.showPhotos) {
+    if (!top.fields.length && !top.showName && !top.showPhotos && !top.showAudio) {
       return toast.error(t("Pilih minimal satu hal untuk ditampilkan", "Choose at least one thing to show"));
     }
     setSaving(true);

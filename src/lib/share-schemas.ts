@@ -7,6 +7,7 @@ export const ruleSchema = z.object({
   fields: z.array(z.string()).max(100),
   showName: z.boolean(),
   showPhotos: z.boolean(),
+  showAudio: z.boolean().default(false),
 });
 
 export const audiencesSchema = z.object({ public: ruleSchema, member: ruleSchema, candidate: ruleSchema });

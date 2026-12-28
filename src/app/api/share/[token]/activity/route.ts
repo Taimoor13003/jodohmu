@@ -25,6 +25,8 @@ const bodySchema = z.object({
   /** visible seconds since the last beacon; capped so a stuck tab can't inflate totals */
   seconds: z.number().int().min(0).max(120).default(0),
   photo: z.boolean().default(false),
+  /** an English recording was played */
+  audio: z.boolean().default(false),
   /** a suspected screenshot or print attempt on the page */
   capture: z.enum(["printscreen", "shortcut", "print", "gesture"]).optional(),
 });
@@ -43,8 +45,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     return new NextResponse(null, { status: 400 });
   }
   if (!parsed.success) return new NextResponse(null, { status: 400 });
-  const { slot, seconds, photo, capture } = parsed.data;
-  if (seconds === 0 && !photo && !capture) return new NextResponse(null, { status: 204 });
+  const { slot, seconds, photo, audio, capture } = parsed.data;
+  if (seconds === 0 && !photo && !audio && !capture) return new NextResponse(null, { status: 204 });
 
   try {
     const ref = adminDb().collection(SHARES_COLLECTION).doc(token);
@@ -63,6 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
           seconds: FieldValue.increment(seconds),
           stepSeconds: { [key]: FieldValue.increment(seconds) },
           ...(photo ? { photoViews: FieldValue.increment(1) } : {}),
+          ...(audio ? { audioPlays: FieldValue.increment(1) } : {}),
         },
       },
       { merge: true },

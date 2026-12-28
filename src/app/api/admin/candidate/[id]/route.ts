@@ -66,6 +66,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     // Age isn't editable; it always follows the date of birth
     delete fields.age;
+    // Recordings only change through the audio route, which also manages the stored files
+    delete fields.englishAudio;
     const liveAge = ageFromDob(fields.dateOfBirth);
     if (liveAge !== null) fields.age = String(liveAge);
 

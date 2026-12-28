@@ -196,7 +196,7 @@ export default function ShareBuilder({
     }
     if (key === "visibility") {
       const top = audiences.candidate;
-      if (!top.fields.length && !top.showName && !top.showPhotos) return t("Pilih minimal satu hal untuk ditampilkan", "Choose at least one thing to show");
+      if (!top.fields.length && !top.showName && !top.showPhotos && !top.showAudio) return t("Pilih minimal satu hal untuk ditampilkan", "Choose at least one thing to show");
     }
     if (key === "questions" && questionIssue) return questionIssue;
     return null;
@@ -288,7 +288,7 @@ export default function ShareBuilder({
   }
 
   const ruleSummary = (rule: AudienceRule) =>
-    `${rule.fields.length} ${t("data", "fields")} · ${rule.showName ? t("nama", "name") : t("tanpa nama", "no name")} · ${rule.showPhotos ? t("foto", "photos") : t("tanpa foto", "no photos")}`;
+    `${rule.fields.length} ${t("data", "fields")} · ${rule.showName ? t("nama", "name") : t("tanpa nama", "no name")} · ${rule.showPhotos ? t("foto", "photos") : t("tanpa foto", "no photos")}${rule.showAudio ? ` · ${t("rekaman", "audio")}` : ""}`;
 
   return (
     <div className="flex min-h-[70vh] flex-col md:flex-row">

@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { SHARE_SECTIONS, type ProjectedProfile } from "@/lib/share-sections";
 import { LONG_FORM_FIELDS, displayValue, fieldLabel, type Lang } from "@/lib/share-display";
+import { AudioBlock } from "./audio-player";
 import { ProfileAvatar } from "./avatars";
 import { Eyebrow, GeometricPattern, T, cardShadow, serif } from "./share-theme";
 
@@ -140,7 +141,7 @@ export function ProfileDetails({ profile, lang }: { profile: ProjectedProfile; l
 }
 
 export function ProfileCard({
-  profile, lang, position, onOpenPhoto, notice,
+  profile, lang, position, onOpenPhoto, notice, loadAudio,
 }: {
   profile: ProjectedProfile;
   lang: Lang;
@@ -148,6 +149,8 @@ export function ProfileCard({
   position?: { index: number; total: number };
   onOpenPhoto?: (photoIndex: number) => void;
   notice?: React.ReactNode;
+  /** the admin preview plays recordings with the team's own access */
+  loadAudio?: (clipId: string) => Promise<Blob>;
 }) {
   const d = profile.data;
   const f = (field: string) => formatField(field, d[field], lang);
@@ -255,6 +258,8 @@ export function ProfileCard({
           </div>
         )}
       </article>
+
+      <AudioBlock clips={profile.audio} lang={lang} load={loadAudio} />
 
       {notice}
 

@@ -204,6 +204,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
         photoSelection: share.photoSelection[candidateId] ?? null,
         anonymousLabel: anonymousLabel(token, slot),
         photoSrc: index => `/api/share/${token}/photo/${slot}/${index}`,
+        audioSrc: clipId => `/api/share/${token}/audio/${slot}/${clipId}`,
       });
     });
 

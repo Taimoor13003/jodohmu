@@ -89,6 +89,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       photoSelection: share.photoSelection[candidateId] ?? null,
       anonymousLabel: anonymousLabel(token, body.slot),
       photoSrc: () => "",
+      audioSrc: () => "",
     });
 
     // The swipe itself answers the deck's yes/no question.
