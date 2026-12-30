@@ -104,8 +104,10 @@ export function AudioPlayer({ src, load, seconds, label, lang, onPlay, children 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="truncate text-[13px] font-semibold" style={{ color: T.ink }}>{label}</span>
-          <span className="shrink-0 text-[11.5px] tabular-nums" style={{ color: T.muted }}>
-            {time > 0 ? `${formatClock(time)} / ` : ""}{formatClock(total)}
+          <span translate="no" className="shrink-0 text-[11.5px] tabular-nums" style={{ color: T.muted }}>
+            {/* One string, never two: browser translation replaces text nodes, and React crashes the page
+                when it has to insert a new one beside a replaced one. */}
+            {time > 0 ? `${formatClock(time)} / ${formatClock(total)}` : formatClock(total)}
           </span>
         </div>
         <input
