@@ -52,6 +52,8 @@ export interface SuggestionPerson {
   /** Profile facts and partner preferences used to describe the person and check the fit. */
   facts?: Record<string, unknown>;
   linkActive?: boolean;
+  /** The referral agent who suggested this person, if any (lib/agents.ts). */
+  agentName?: string | null;
 }
 
 /** Fields copied into `facts` (team-only screens; never sent to the public). */

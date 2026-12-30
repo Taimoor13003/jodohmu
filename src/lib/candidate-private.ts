@@ -14,7 +14,7 @@ export const TEAM_ONLY_FIELDS = new Set([
   "psychTestNotes", "bgCheckNotes", "idCheckNotes", "jodohmuCriteriaSpecialNotes", "ktpNumber",
   // bookkeeping
   "assignedWorkers", "createdBy", "updatedBy", "_sectionMeta",
-  "leadSource", "sourceShareId", "sourceShareCode",
+  "leadSource", "referredByAgent", "sourceShareId", "sourceShareCode",
 ]);
 
 export function stripTeamOnly(data: Record<string, unknown>): Record<string, unknown> {

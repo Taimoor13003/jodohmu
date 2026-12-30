@@ -10,7 +10,7 @@ import { WhatsAppNotice } from "./whatsapp-notice";
 // Set to false once people have had time to see it.
 const SHOW_WHATSAPP_NOTICE = true;
 
-const APP_PREFIXES = ["/dashboard", "/admin", "/profile/", "/s/", "/invite/","/presentations/foreign", "/presentations/indonesia", "/presentations/entrepreneurship"];
+const APP_PREFIXES = ["/dashboard", "/admin", "/profile/", "/s/", "/invite/", "/a/", "/presentations/foreign", "/presentations/indonesia", "/presentations/entrepreneurship"];
 
 export function PublicShell({
   children,

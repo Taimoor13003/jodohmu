@@ -118,6 +118,7 @@ export function ProfileSnapshot({ p, lang, role, size = 64 }: { p: SuggestionPer
         <div className="flex flex-wrap items-baseline gap-x-2">
           <Link href={`/admin/candidates/${p.uid}`} className="text-[15px] font-bold text-slate-900 hover:underline">{p.name}</Link>
           <span className="text-[12.5px] text-slate-500">{personLine(p)}</span>
+          {p.agentName && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">{l("Agen", "Agent")}: {p.agentName}</span>}
         </div>
         {chips.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1.5">

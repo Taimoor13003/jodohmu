@@ -10,6 +10,7 @@ import {
   ACTIVITY, AVAILABILITY, CONTACTS, TRANSCRIPTS, cleanAvailability, createContact, leadFacts, leadReach, mergeLeadFacts, requireCallDesk, toActivity, toContact,
   type CallDeskCaller,
 } from "@/lib/calldesk-server";
+import { AGENT_REFERRALS } from "@/lib/agents";
 import { EXPENSE_CATEGORIES, EXPENSE_STATUSES, FINANCE_EXPENSES } from "@/lib/finance";
 import { applySyncPlan, financeExpenses, knowledgeEntries, syncContacts, syncStatus, type SyncPlan } from "@/lib/calldesk-sync";
 
@@ -221,7 +222,11 @@ export async function POST(req: NextRequest) {
       if (body.action === "expense_paid") {
         const ref = db.collection(FINANCE_EXPENSES).doc(clean(body.id, 120));
         if (!(await ref.get()).exists) return NextResponse.json({ error: "Expense not found." }, { status: 404 });
-        await ref.update({ status: "paid", date: isDay(body.date) ? body.date : day, ...stamp });
+        const batch = db.batch();
+        batch.update(ref, { status: "paid", date: isDay(body.date) ? body.date : day, ...stamp });
+        // An agent's commission: keep the Agents section and the agent's own page in step
+        if (ref.id.startsWith("agent_")) batch.update(db.collection(AGENT_REFERRALS).doc(ref.id.slice(6)), { paidAt: new Date().toISOString() });
+        await batch.commit();
         return NextResponse.json({ success: true });
       }
       const amount = typeof body.amount === "number" && Number.isFinite(body.amount) && body.amount > 0 ? Math.round(body.amount) : null;

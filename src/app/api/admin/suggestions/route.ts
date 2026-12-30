@@ -35,7 +35,7 @@ function person(uid: string, d: DocumentData | undefined, withFacts = true): Sug
     age: str(data.age),
     city: str(data.location),
     photo: photos[0] ?? null,
-    ...(withFacts ? { facts, linkActive: !!data.profileLinkActive } : {}),
+    ...(withFacts ? { facts, linkActive: !!data.profileLinkActive, agentName: str((data.referredByAgent as { name?: unknown } | undefined)?.name) } : {}),
   };
 }
 
