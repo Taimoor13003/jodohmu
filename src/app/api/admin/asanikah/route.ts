@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { denied, requireAsanikahDesk } from "@/lib/social-access";
-import { loadAsanikahDesk, updateRishta } from "@/lib/asanikah-desk";
+import { loadAsanikahDesk, updateRishta, updateSuggestion } from "@/lib/asanikah-desk";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +23,20 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const actor = await requireAsanikahDesk(req.headers.get("authorization")).catch(denied);
   if (!actor) return denied(); if (actor instanceof NextResponse) return actor;
-  const body = await req.json().catch(() => null) as { id?: unknown; status?: unknown; note?: unknown; toldAsker?: unknown; toldOwner?: unknown } | null;
+  const raw = await req.json().catch(() => null) as Record<string, unknown> | null;
+  // a match suggestion (Matches tab): what happened when the team offered man → woman
+  if (raw?.kind === "suggestion") {
+    if (typeof raw.woman !== "string" || typeof raw.man !== "string" || typeof raw.status !== "string") {
+      return NextResponse.json({ error: "woman, man and status are required" }, { status: 400 });
+    }
+    try {
+      await updateSuggestion(raw.woman, raw.man, { status: raw.status, note: typeof raw.note === "string" ? raw.note.slice(0, 2000) : "" }, actor);
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+  const body = raw as { id?: unknown; status?: unknown; note?: unknown; toldAsker?: unknown; toldOwner?: unknown } | null;
   if (!body || typeof body.id !== "string" || typeof body.status !== "string" || typeof body.note !== "string") {
     return NextResponse.json({ error: "id, status and note are required" }, { status: 400 });
   }

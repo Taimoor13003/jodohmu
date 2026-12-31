@@ -81,6 +81,28 @@ export async function updateRishta(id: string, input: { status: string; note: st
   });
 }
 
+/* Match suggestions, women first (Dec 19 2026): one doc per woman in "asanikah_suggestions" (id = her code), with up
+   to 3 men picked for her kufu by ~/.claude/asanikah-inbox/suggest.mjs. The team offers them to her family, then
+   to the man, and records each step here. Nothing is sent automatically. */
+export const SUGGESTION_STATUSES = ["suggested", "offered", "she_yes", "she_no", "he_yes", "he_no", "connected", "skip"] as const;
+export async function updateSuggestion(woman: string, man: string, input: { status: string; note: string }, actor: { name: string }) {
+  if (!(SUGGESTION_STATUSES as readonly string[]).includes(input.status)) throw new Error("Unknown status");
+  const note = input.note.trim();
+  const ref = adminDb().collection("asanikah_suggestions").doc(woman);
+  await adminDb().runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new Error("No suggestions for " + woman);
+    const men = ((snap.data()!.men as Record<string, unknown>[]) || []).map(m => ({ ...m }));
+    const i = men.findIndex(m => m.code === man);
+    if (i < 0) throw new Error(`${man} is not suggested for ${woman}`);
+    const now = Timestamp.now();
+    men[i].status = input.status;
+    men[i].updatedAt = now;
+    men[i].events = [...((men[i].events as unknown[]) || []), { at: now, by: actor.name, status: input.status, text: note }];
+    tx.update(ref, { men, updatedAt: now, syncedAt: FieldValue.serverTimestamp() });
+  });
+}
+
 /* QUOTA (Dec 9 2026): a full load reads every rishta, chat, posted profile and its lead (~600 reads). The desk
    refreshes every 5 minutes and whenever its tab comes back into view, so after the first load it passes `since`
    and gets only what changed: rishtas by syncedAt (updatedAt can be back-dated), chats by syncedAt (both set on every write by the bot and the
@@ -96,15 +118,31 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all", since?: 
     .replace(/(?<![/\w])[\w.+-]+@[\w-]+\.[\w.]+/g, "[email hidden]");
 
   const after = since ? Timestamp.fromMillis(since.getTime() - 15_000) : null;
-  const [rishtaSnap, postSnap, chatSnap] = await Promise.all(after ? [
+  const [rishtaSnap, postSnap, chatSnap, suggestionSnap] = await Promise.all(after ? [
     db.collection("asanikah_rishtas").where("syncedAt", ">", after).get(),
     db.collection("social_posts").where("updatedAt", ">", after).get(),
     db.collection("asanikah_chats").where("syncedAt", ">", after).get(),
+    db.collection("asanikah_suggestions").where("syncedAt", ">", after).get(),
   ] : [
     db.collection("asanikah_rishtas").get(),
     db.collection("social_posts").where("code", ">=", "AN-").where("code", "<", "AN.").get(),
     db.collection("asanikah_chats").get(),
+    db.collection("asanikah_suggestions").get(),
   ]);
+
+  const suggestions = suggestionSnap.docs.map(d => {
+    const s = d.data();
+    return {
+      womanCode: d.id,
+      options: (s.options as number) || 0,
+      updatedAt: iso(s.updatedAt),
+      men: ((s.men as Record<string, unknown>[]) || []).map(m => ({
+        code: String(m.code || ""), kufu: String(m.kufu || ""), why: String(m.why || ""), flags: String(m.flags || ""),
+        status: String(m.status || "suggested"), updatedAt: iso(m.updatedAt as Ts) ?? iso(m.addedAt as Ts),
+        events: ((m.events as { at: Ts; by: string; status: string; text: string }[]) || []).map(e => ({ at: iso(e.at), by: e.by, status: e.status, text: mask(String(e.text || "")) })),
+      })),
+    };
+  });
 
   // every rishta comes back (the history); the rishta-only view works on the ones that still need a follow-up
   const rishtas = rishtaSnap.docs.map(d => {
@@ -164,6 +202,11 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all", since?: 
         igOk: Boolean(p.permalink),
         fbOk: Boolean(p.fbPermalink),
         storyOk: p.storyStatus === "published",
+        // the rishta is done (lib/asanikah-done.tsx): nobody is offered this person any more
+        done: p.doneAt ? {
+          at: iso(p.doneAt), by: (p.doneBy as string) || "", igHidden: p.doneIgHidden === true, fbHidden: p.doneFbHidden === true, familyOk: p.doneFamilyOk === true,
+          posterStatus: (p.donePosterStatus as string) || null, posterLink: (p.donePosterLink as string) || null,
+        } : null,
       };
     })
     .filter((p): p is NonNullable<typeof p> => p !== null);
@@ -224,5 +267,5 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all", since?: 
     };
   });
 
-  return { scope, rishtas, profiles: named, chats, now: new Date().toISOString(), syncedAt, incremental: Boolean(after) };
+  return { scope, rishtas, profiles: named, chats, suggestions, now: new Date().toISOString(), syncedAt, incremental: Boolean(after) };
 }

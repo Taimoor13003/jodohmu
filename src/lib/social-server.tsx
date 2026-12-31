@@ -21,7 +21,7 @@ export const CARD_SIZE = { width: 1080, height: 1350 };
 
 const C = { paper: "#FFFAF7", ink: "#102B61", body: "#52617C", line: "#E9DFD8" };
 
-async function googleFont(family: string, spec: string, text: string): Promise<ArrayBuffer | null> {
+export async function googleFont(family: string, spec: string, text: string): Promise<ArrayBuffer | null> {
   try {
     const cssUrl = `https://fonts.googleapis.com/css2?family=${family}:${spec}&text=${encodeURIComponent(text)}`;
     const css = await fetch(cssUrl, { cache: "force-cache", signal: AbortSignal.timeout(10_000) }).then((r) => r.text());
@@ -1129,7 +1129,7 @@ export async function buildReel(card: CardContent, name: string): Promise<{ vide
 }
 
 // Transparent PNG layers stay PNG; returns the public ID the video refers to
-async function hostLayer(png: ArrayBuffer, name: string): Promise<string> {
+export async function hostLayer(png: ArrayBuffer, name: string): Promise<string> {
   const dataUri = `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
   const upload = () => cloudinary.uploader.upload(dataUri, { folder: "social-reels", public_id: name, format: "png", overwrite: true, invalidate: true });
   const res = await upload().catch(() => new Promise((r) => setTimeout(r, 1500)).then(upload))
@@ -1138,7 +1138,7 @@ async function hostLayer(png: ArrayBuffer, name: string): Promise<string> {
 }
 
 // Cloudinary makes the video on the first request; wait for it so Instagram doesn't fetch a half-made file
-async function warmVideo(url: string) {
+export async function warmVideo(url: string) {
   const until = Date.now() + 40_000;
   while (Date.now() < until) {
     const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(Math.max(until - Date.now(), 1000)) }).catch(() => null);
@@ -1260,7 +1260,7 @@ export async function publishImages(igUserId: string, imageUrls: string[], capti
 }
 
 // Instagram needs longer for a video; when it isn't ready by the deadline the container is left to finish later (finishPost)
-async function publishReel(igUserId: string, videoUrl: string, coverUrl: string, caption: string, deadline: number,
+export async function publishReel(igUserId: string, videoUrl: string, coverUrl: string, caption: string, deadline: number,
   onContainer: (containerId: string) => Promise<void>, publish: () => Promise<{ permalink: string | null } | null>,
 ): Promise<{ permalink: string | null; pending: boolean }> {
   const { id } = await graph<{ id: string }>(`${igUserId}/media`, {
@@ -1278,7 +1278,7 @@ async function publishReel(igUserId: string, videoUrl: string, coverUrl: string,
 }
 
 // Publishes a post's processed Reel container, once: whoever claims it first (the post request or finishPost) publishes it
-async function claimAndPublish(ref: FirebaseFirestore.DocumentReference): Promise<{ permalink: string | null } | null> {
+export async function claimAndPublish(ref: FirebaseFirestore.DocumentReference): Promise<{ permalink: string | null } | null> {
   const post = await adminDb().runTransaction(async (tx) => {
     const now = (await tx.get(ref)).data();
     if (now?.status !== "publishing" || now.publishClaimed || !now.containerId || !now.igUserId) return null;
@@ -1310,7 +1310,7 @@ export async function mediaExists(mediaId: string): Promise<boolean | null> {
 /* The same card on the page's Facebook Page, next to Instagram. It never throws: the result is kept on the post
    (fbStatus, fbPermalink, fbError) so a missing permission shows in the CRM without stopping the Instagram post.
    A post already on Facebook is not posted there again when Instagram is retried. */
-async function shareToFacebook(ref: FirebaseFirestore.DocumentReference, handle: string, media: { images: string[] } | { video: string }, caption: string) {
+export async function shareToFacebook(ref: FirebaseFirestore.DocumentReference, handle: string, media: { images: string[] } | { video: string }, caption: string) {
   try {
     if ((await ref.get()).data()?.fbPostId) return;
     // Loaded here: meta-social itself imports this file
@@ -1332,7 +1332,7 @@ async function shareToFacebook(ref: FirebaseFirestore.DocumentReference, handle:
    It never throws; the result is kept on the post (storyStatus, storyId, storyError). Without enough of the request left
    (a Reel uses most of it) the story is left "waiting"; a video Instagram is still processing stays "publishing".
    finishAutoStory picks both up the next time the posts are listed. Never posted twice for the same post. */
-async function autoStory(ref: FirebaseFirestore.DocumentReference, deadline: number) {
+export async function autoStory(ref: FirebaseFirestore.DocumentReference, deadline: number) {
   if (deadline - Date.now() < 15_000) {
     await ref.update({ storyStatus: "waiting", storyError: null, updatedAt: FieldValue.serverTimestamp() }).catch(() => undefined);
     return;
