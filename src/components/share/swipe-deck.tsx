@@ -162,17 +162,6 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, onPlayAudio, note }
           </div>
         )}
 
-        {/* reaches every phone, including the ones whose screenshots we can't see */}
-        {photo && interactive && (
-          <p
-            className={`pointer-events-none absolute left-1/2 flex w-max max-w-[92%] -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm ${profile.photos.length > 1 ? "top-7" : "top-3"}`}
-            style={{ background: "rgba(20,12,18,0.34)" }}
-          >
-            <Heart className="h-3 w-3 shrink-0" />
-            {lang === "id" ? "Perkenalan pribadi, khusus untuk Anda" : "A private introduction, just for you"}
-          </p>
-        )}
-
         {/* name plate */}
         <div
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[72%]"

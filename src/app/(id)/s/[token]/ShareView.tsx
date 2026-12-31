@@ -790,12 +790,6 @@ export default function ShareView({ token }: { token: string }) {
               className="max-h-[80vh] max-w-full select-none rounded-2xl"
               style={{ WebkitTouchCallout: "none" }}
             />
-            <p className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-6 text-center text-[12.5px] leading-relaxed text-white/85">
-              <Heart className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
-              {l === "id"
-                ? "Perkenalan pribadi, khusus untuk Anda"
-                : "A private introduction, just for you"}
-            </p>
           </motion.div>
         )}
       </AnimatePresence>
