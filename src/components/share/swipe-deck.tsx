@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import {
-  Briefcase, CalendarHeart, GraduationCap, Heart, Lock, MapPin, Mic, Ruler, RotateCcw, Sparkles, X, type LucideIcon,
+  Briefcase, CalendarHeart, GraduationCap, Heart, Languages, Lock, MapPin, Mic, Ruler, RotateCcw, Sparkles, X, type LucideIcon,
 } from "lucide-react";
 import { LONG_FORM_FIELDS, fieldLabel, type Lang } from "@/lib/share-display";
 import type { ProjectedProfile } from "@/lib/share-sections";
@@ -29,6 +29,7 @@ const GLANCE: { field: string; icon: LucideIcon }[] = [
   { field: "occupation", icon: Briefcase },
   { field: "educations", icon: GraduationCap },
   { field: "maritalTimeline", icon: CalendarHeart },
+  { field: "languagesSpoken", icon: Languages },
   { field: "religiousPracticeLevel", icon: Sparkles },
   { field: "height", icon: Ruler },
 ];

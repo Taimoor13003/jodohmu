@@ -21,6 +21,7 @@ export const FIELD_LABELS: Record<string, Record<Lang, string>> = {
   bloodType:                 { id: "Golongan Darah",           en: "Blood Type" },
   nationality:               { id: "Kebangsaan",               en: "Nationality" },
   ethnicity:                 { id: "Suku",                     en: "Ethnicity" },
+  languagesSpoken:           { id: "Bahasa",                   en: "Languages" },
   birthPlace:                { id: "Tempat Lahir",             en: "Place of Birth" },
   currentlyLivingWith:       { id: "Tinggal Bersama",          en: "Living With" },
   religion:                  { id: "Agama",                    en: "Religion" },

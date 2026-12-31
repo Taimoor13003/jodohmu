@@ -35,7 +35,7 @@ export const SHARE_SECTIONS: ShareSection[] = [
     key: "data-pribadi",
     labelId: "Data Pribadi",
     labelEn: "Personal Details",
-    fields: ["height", "weight", "bloodType", "nationality", "ethnicity", "birthPlace", "currentlyLivingWith"],
+    fields: ["height", "weight", "bloodType", "nationality", "ethnicity", "languagesSpoken", "birthPlace", "currentlyLivingWith"],
   },
   {
     key: "profil-agama",

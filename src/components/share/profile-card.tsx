@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Briefcase, CalendarHeart, GraduationCap, MapPin, Quote, Ruler, Sparkles, type LucideIcon,
+  Briefcase, CalendarHeart, GraduationCap, Languages, MapPin, Quote, Ruler, Sparkles, type LucideIcon,
 } from "lucide-react";
 import { SHARE_SECTIONS, type ProjectedProfile } from "@/lib/share-sections";
 import { LONG_FORM_FIELDS, displayValue, fieldLabel, type Lang } from "@/lib/share-display";
@@ -16,6 +16,7 @@ const GLANCE: { field: string; icon: LucideIcon }[] = [
   { field: "height", icon: Ruler },
   { field: "religiousPracticeLevel", icon: Sparkles },
   { field: "maritalTimeline", icon: CalendarHeart },
+  { field: "languagesSpoken", icon: Languages },
 ];
 
 const HERO_FIELDS = new Set(["age", "gender", "locationArea", "maritalStatus", "openToTaaruf", "aboutMe", ...GLANCE.map(g => g.field)]);
