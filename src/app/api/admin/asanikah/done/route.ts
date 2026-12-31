@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 /* POST { action, code, … } for a finished rishta on @asanikah.pk
    preview          the poster and its caption; nothing is saved or posted
-   mark             the person is no longer available, plus what has been done so far (igHidden, fbHidden, familyOk)
+   mark             the person is no longer available, plus what has been done so far (igHidden, fbHidden)
    undo             available again
    post (caption)   publishes the poster. Admins and "Manage social media" only: Saqib prepares, they approve
    finish           continues a poster Instagram was still processing */
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     switch (body.action) {
       case "preview": return NextResponse.json({ ...(await donePreview(code)), canPost: actor.scope === "all" });
       case "mark":
-        await markDone(code, { igHidden: body.igHidden === true, fbHidden: body.fbHidden === true, familyOk: body.familyOk === true }, actor);
+        await markDone(code, { igHidden: body.igHidden === true, fbHidden: body.fbHidden === true }, actor);
         return NextResponse.json({ ok: true });
       case "undo": await undoDone(code, actor); return NextResponse.json({ ok: true });
       case "post":

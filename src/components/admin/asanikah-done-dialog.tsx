@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, X } from "lucide-react";
 /* "Rishta done" for one Asanikah profile: mark the person as taken, archive the old reel by hand (Meta gives apps no
    way to), then publish the "Rishta ho gaya" poster. Saqib can do everything except publish. */
 
-type Checks = { igHidden: boolean; fbHidden: boolean; familyOk: boolean };
+type Checks = { igHidden: boolean; fbHidden: boolean };
 export type DoneProfile = { code: string; name: string; igLink: string; fbLink: string; done?: ({ at: string | null; by: string } & Checks) | null };
 type Poster = { status: string; error: string | null; permalink: string | null; fbStatus: string | null; fbPermalink: string | null; fbError: string | null; storyStatus: string | null; storyError: string | null };
 type Preview = { image: string; caption: string; poster: Poster | null; canPost: boolean };
@@ -18,7 +18,7 @@ const settled = (p: Poster) => p.status === "failed" || (p.status === "published
 export default function AsanikahDoneDialog({ p, openRishtas, t, onClose, onChanged }: {
   p: DoneProfile; openRishtas: string[]; t: (en: string, id: string) => string; onClose: () => void; onChanged: () => void;
 }) {
-  const [checks, setChecks] = useState<Checks>({ igHidden: p.done?.igHidden ?? false, fbHidden: p.done?.fbHidden ?? false, familyOk: p.done?.familyOk ?? false });
+  const [checks, setChecks] = useState<Checks>({ igHidden: p.done?.igHidden ?? false, fbHidden: p.done?.fbHidden ?? false });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [caption, setCaption] = useState("");
   const [poster, setPoster] = useState<Poster | null>(null);
@@ -79,7 +79,7 @@ export default function AsanikahDoneDialog({ p, openRishtas, t, onClose, onChang
   const link = (href: string, label: string) => href
     ? <a href={href} target="_blank" rel="noreferrer" className="font-semibold underline" style={{ color: GREEN }}>{label} ↗</a> : label;
   const online = poster?.status === "published", going = poster?.status === "publishing";
-  const missing = [!checks.igHidden && t("the old Instagram reel is archived or deleted", "reel Instagram lama diarsipkan atau dihapus"), !checks.familyOk && t("the family agrees", "keluarga setuju")].filter(Boolean);
+  const missing = [!checks.igHidden && t("the old Instagram reel is archived or deleted", "reel Instagram lama diarsipkan atau dihapus")].filter(Boolean);
   const button = "rounded-lg px-3 py-2 text-[12.5px] font-semibold disabled:opacity-50";
 
   return (
@@ -105,12 +105,11 @@ export default function AsanikahDoneDialog({ p, openRishtas, t, onClose, onChang
               <p className="mb-2 text-[12px] text-slate-500">{t("We stop suggesting this person to anyone. Nothing is posted.", "Orang ini tidak ditawarkan lagi. Tidak ada yang diposting.")}</p>
               {p.done
                 ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-emerald-800"><CheckCircle2 className="h-4 w-4" /> {t("Marked by", "Ditandai oleh")} {p.done.by}
-                    <button disabled={Boolean(busy)} onClick={() => run("undo", () => setChecks({ igHidden: false, fbHidden: false, familyOk: false }))} className="text-slate-500 underline">{busy === "undo" ? t("Undoing…", "Membatalkan…") : t("Undo: available again", "Batalkan: tersedia lagi")}</button></p>
+                    <button disabled={Boolean(busy)} onClick={() => run("undo", () => setChecks({ igHidden: false, fbHidden: false }))} className="text-slate-500 underline">{busy === "undo" ? t("Undoing…", "Membatalkan…") : t("Undo: available again", "Batalkan: tersedia lagi")}</button></p>
                 : <button disabled={Boolean(busy)} onClick={() => run("mark")} className={`${button} text-white`} style={{ background: GREEN }}>{busy === "mark" ? t("Saving…", "Menyimpan…") : t("Mark as done", "Tandai selesai")}</button>}
             </section>
             <section className="space-y-2">
               <h3 className="text-[13px] font-bold text-slate-900">2. {t("Before the poster", "Sebelum poster")}</h3>
-              {tick("familyOk", t("The family agrees to a \"Rishta ho gaya\" poster (no name, age or city on it)", "Keluarga setuju dengan poster \"Rishta ho gaya\" (tanpa nama, umur, kota)"))}
               {tick("igHidden", <>{t("I archived (or deleted) the", "Saya sudah mengarsipkan (atau menghapus)")} {link(p.igLink, t("old Instagram reel", "reel Instagram lama"))} {t("in the Instagram app (three dots → Archive, which can be undone)", "di aplikasi Instagram (titik tiga → Arsipkan, bisa dibatalkan)")}</>)}
               {p.fbLink && tick("fbHidden", <>{t("The", "")} {link(p.fbLink, t("old Facebook reel", "Reel Facebook lama"))} {t("is hidden or removed too (if not, the poster goes to Instagram only)", "juga disembunyikan atau dihapus (jika belum, poster hanya ke Instagram)")}</>)}
               {p.done && !online && <p><button disabled={Boolean(busy)} onClick={() => run("mark")} className={`${button} border border-slate-200 text-slate-700`}>{busy === "mark" ? t("Saving…", "Menyimpan…") : t("Save these ticks", "Simpan centang")}</button>{saved && <span className="ml-2 text-[12px] text-emerald-700">{t("Saved", "Tersimpan")}</span>}</p>}

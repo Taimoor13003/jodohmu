@@ -24,7 +24,7 @@ type Profile = {
   code: string; leadId: string; name: string; summary: string; caption: string; link: string; igLink: string; fbLink: string; publishedAt: string | null; igOk: boolean; fbOk: boolean; storyOk: boolean;
   city: string; gender: string; age: number | null; religion: string; education: string; ethnicity: string; details: string; social: string; phone: string; email: string;
   // absent on a copy this browser kept from before "Rishta done" existed
-  done?: { at: string | null; by: string; igHidden: boolean; fbHidden: boolean; familyOk: boolean; posterStatus: string | null; posterLink: string | null } | null;
+  done?: { at: string | null; by: string; igHidden: boolean; fbHidden: boolean; posterStatus: string | null; posterLink: string | null } | null;
 };
 type Chat = {
   id: string; name: string; platform: string; threadUrl: string; leadId: string; handler: string | null; leadName: string; code: string; reel: string;
@@ -405,7 +405,7 @@ export default function AsanikahDesk() {
           className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-3 text-left ${startOpen ? "" : "cursor-pointer"}`}>
           <span className="font-mono text-[14px] font-bold" style={{ color: GREEN }}>{p.code}</span>
           {p.done && <DonePill />}
-          {p.done && p.done.posterStatus !== "published" && p.done.igHidden && p.done.familyOk && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{t("Poster ready to publish", "Poster siap diterbitkan")}</span>}
+          {p.done && p.done.posterStatus !== "published" && p.done.igHidden && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{t("Poster ready to publish", "Poster siap diterbitkan")}</span>}
           {looksLikeCode(q) && codeKey(p.code) !== codeKey(q) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{t("closest match", "paling mirip")}</span>}
           <span className="min-w-0 flex-1 text-[12.5px] text-slate-700">
             <b>{basics || p.summary || "—"}</b>{p.name && <span className="text-slate-400"> · {t("chat", "chat")}: {p.name}</span>}

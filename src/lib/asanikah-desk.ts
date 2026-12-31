@@ -204,7 +204,7 @@ export async function loadAsanikahDesk(scope: "all" | "rishta" = "all", since?: 
         storyOk: p.storyStatus === "published",
         // the rishta is done (lib/asanikah-done.tsx): nobody is offered this person any more
         done: p.doneAt ? {
-          at: iso(p.doneAt), by: (p.doneBy as string) || "", igHidden: p.doneIgHidden === true, fbHidden: p.doneFbHidden === true, familyOk: p.doneFamilyOk === true,
+          at: iso(p.doneAt), by: (p.doneBy as string) || "", igHidden: p.doneIgHidden === true, fbHidden: p.doneFbHidden === true,
           posterStatus: (p.donePosterStatus as string) || null, posterLink: (p.donePosterLink as string) || null,
         } : null,
       };

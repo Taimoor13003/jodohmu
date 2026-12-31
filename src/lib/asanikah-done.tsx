@@ -20,7 +20,7 @@ import {
 
 export const ASANIKAH_DONE = "asanikah_done";
 type Actor = { uid: string; name: string };
-export type DoneChecks = { igHidden: boolean; fbHidden: boolean; familyOk: boolean };
+export type DoneChecks = { igHidden: boolean; fbHidden: boolean };
 
 const SECONDS = 8;
 // Same limits as createPost: a post stuck this long can be tried again
@@ -118,7 +118,7 @@ export async function markDone(code: string, checks: DoneChecks, actor: Actor) {
   const first = !post.doneAt;
   await ref.update({
     doneAt: post.doneAt ?? FieldValue.serverTimestamp(), doneBy: post.doneBy ?? actor.name,
-    doneIgHidden: checks.igHidden, doneFbHidden: checks.fbHidden, doneFamilyOk: checks.familyOk, updatedAt: FieldValue.serverTimestamp(),
+    doneIgHidden: checks.igHidden, doneFbHidden: checks.fbHidden, updatedAt: FieldValue.serverTimestamp(),
   });
   if (first) await leadNote(post, `Rishta done: ${code} is marked as no longer available.`, actor);
 }
@@ -155,7 +155,6 @@ export async function postDone(code: string, caption: string, actor: Actor) {
   if (!text) throw new PostError("Write a caption first.", 400);
   const { ref: postRef, post } = await profilePost(code);
   if (!post.doneAt) throw new PostError("Mark the rishta as done first.", 400);
-  if (!post.doneFamilyOk) throw new PostError("The family has to agree to the poster first.", 400);
   if (!post.doneIgHidden) throw new PostError("Archive or delete the old Instagram reel first: the poster says the profile has been removed.", 400);
   const toFacebook = Boolean(post.doneFbHidden) || !post.fbPermalink;
 
