@@ -69,6 +69,8 @@ export interface ShareViewerRow {
     /** keyed by profile slot ("0".."4") or "decision" */
     stepSeconds: Record<string, number>;
     photoViews: number;
+    /** null when no photo was enlarged, or only before this was recorded */
+    lastPhotoAt: string | null;
     audioPlays: number;
   };
   answered: boolean;

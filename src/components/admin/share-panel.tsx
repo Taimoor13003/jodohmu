@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { optionsFor } from "@/lib/share-questions";
 import type { VisitContext } from "@/lib/share-analytics";
-import type { ShareDetail, ShareSummary, ShareViewerRow } from "@/lib/share-types";
+import type { ShareDetail, ShareSummary, ShareViewEvent, ShareViewerRow } from "@/lib/share-types";
 import ShareBuilder from "./share-builder";
 import { authFetch, formatDateTime, shareUrl } from "./share-api";
 import { ShareVisibilityEditor } from "./share-visibility";
@@ -490,15 +490,11 @@ function ShareDetailsDrawer({ shareId, lang, onClose, onChanged }: {
                         <span>{t("Pertama", "First")}: <strong style={{ color: C.body }}>{formatDateTime(v.firstAt, lang)}</strong></span>
                         <span>{t("Terakhir", "Last")}: <strong style={{ color: C.body }}>{relativeTime(v.lastAt, lang)}</strong></span>
                         <span>{t("Waktu", "Time")}: <strong style={{ color: C.body }}>{formatDuration(v.engagement.seconds, lang)}</strong></span>
-                        <span className="flex items-center gap-1"><ImageIcon className="h-3 w-3" /><strong style={{ color: C.body }}>{v.engagement.photoViews}</strong> {t("foto", "photos")}</span>
+                        <span className="flex items-center gap-1"><ImageIcon className="h-3 w-3" /><strong style={{ color: C.body }}>{v.engagement.photoViews}</strong> {t("foto diperbesar", "photos enlarged")}</span>
                         {v.engagement.audioPlays > 0 && <span>{t("Rekaman diputar", "Audio played")}: <strong style={{ color: C.body }}>{v.engagement.audioPlays}×</strong></span>}
-                        {(detail?.views ?? []).some(e => e.capture && e.viewerKey === v.key) && (
-                          <span className="flex items-center gap-1 font-semibold" style={{ color: "#B91C1C" }}>
-                            <Camera className="h-3 w-3" />
-                            {(detail?.views ?? []).filter(e => e.capture && e.viewerKey === v.key).length}× {t("tangkap layar", "capture attempts")}
-                          </span>
-                        )}
                       </div>
+
+                      <ScreenshotStatus viewer={v} attempts={detail.views.filter(e => e.capture && e.viewerKey === v.key)} lang={lang} />
 
                       {v.engagement.seconds > 0 && (
                         <div className="mt-3 flex flex-col gap-1.5 rounded-xl p-3" style={{ background: C.bg }}>
@@ -665,6 +661,36 @@ export function ShareList({ shares, lang, onChanged }: {
 }
 
 /* ── modal on the candidate page ──────────────────────── */
+
+/**
+ * What we know about screenshots by this person. Most phones never tell a web
+ * page, so silence is reported as "can't tell", never as "none taken".
+ */
+function ScreenshotStatus({ viewer, attempts, lang }: { viewer: ShareViewerRow; attempts: ShareViewEvent[]; lang: Lang }) {
+  const t = (id: string, en: string) => (lang === "id" ? id : en);
+  const os = viewer.lastVisit?.os ?? "";
+  const caught = attempts.length > 0;
+  const limit = /^(ios|ipados)/i.test(os)
+    ? t("iPhone tidak memberi tahu situs web saat layar ditangkap.", "iPhones never tell a website about screenshots.")
+    : /android/i.test(os)
+      ? t("Di Android hanya geser tiga jari yang terdeteksi, bukan tombol.", "On Android only the three-finger swipe can be noticed, not the buttons.")
+      : t("Tidak semua tangkapan layar di komputer bisa terdeteksi.", "Not every computer screenshot can be noticed.");
+  const lastPhoto = viewer.engagement.lastPhotoAt;
+  return (
+    <div className="mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-[11.5px] leading-relaxed" style={{ background: caught ? "#FEF2F2" : C.bg, color: caught ? "#B91C1C" : C.label }}>
+      <Camera className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <p>
+        <strong>
+          {caught
+            ? `${attempts.length}× ${t("percobaan tangkapan layar terdeteksi, terakhir", "screenshot attempt noticed, last")} ${formatDateTime(attempts[0].at, lang)}.`
+            : t("Tangkapan layar: tidak bisa dipastikan.", "Screenshots: can't tell.")}
+        </strong>{" "}
+        {limit}
+        {lastPhoto && <> {t("Foto terakhir diperbesar", "Photo last enlarged")} {formatDateTime(lastPhoto, lang)}.</>}
+      </p>
+    </div>
+  );
+}
 
 export default function SharePanel({ candidateId, candidateName, lang, onClose }: {
   candidateId: string;

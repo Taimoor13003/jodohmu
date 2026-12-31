@@ -15,7 +15,8 @@ import type { Lang } from "@/lib/share-display";
 import type { ShareGatePayload, ShareGateState, ShareViewPayload } from "@/lib/share-types";
 import { profileTitle } from "@/components/share/profile-card";
 import { ReflectionForm } from "@/components/share/reflection-form";
-import { SwipeDeck, type CaptureKind, type Decision } from "@/components/share/swipe-deck";
+import { CaptureShield, useCaptureGuard, type CaptureKind } from "@/components/share/capture-guard";
+import { SwipeDeck, type Decision } from "@/components/share/swipe-deck";
 import { Eyebrow, GeometricPattern, GoogleMark, T, cardShadow, serif } from "@/components/share/share-theme";
 import LogoIcon from "@/assets/jodohmu-logo.png";
 
@@ -409,6 +410,10 @@ export default function ShareView({ token }: { token: string }) {
     };
   }, [activeSlot, beacon]);
 
+  // The deck fills the screen like a dating app; the form and finish screens scroll normally.
+  const deckMode = !!data && stage.kind === "deck" && index < profiles.length;
+  const guard = useCaptureGuard(deckMode, kind => beacon({ slot: profiles[index]?.slot ?? -1, capture: kind }));
+
   /* ── auth ── */
   const signIn = async () => {
     setSigningIn(true);
@@ -563,9 +568,6 @@ export default function ShareView({ token }: { token: string }) {
   const d = view.data;
   const formProfile = stage.kind === "form" ? profiles.find(p => p.slot === stage.slot) : null;
 
-  // The deck fills the screen like a dating app; the form and finish screens scroll normally.
-  const deckMode = stage.kind === "deck" && index < profiles.length;
-
   return (
     <div
       className={deckMode ? "flex h-screen flex-col overflow-hidden" : "min-h-screen"}
@@ -591,7 +593,6 @@ export default function ShareView({ token }: { token: string }) {
             onDecide={onDecide}
             onUndo={undo}
             canUndo={decided.length > 0}
-            onCaptureAttempt={kind => beacon({ slot: profiles[index]?.slot ?? -1, capture: kind })}
             onPlayAudio={slot => beacon({ slot, audio: true })}
             onOpenPhoto={(slot, photoIndex) => {
               setLightbox({ slot, index: photoIndex });
@@ -747,6 +748,8 @@ export default function ShareView({ token }: { token: string }) {
       </main>
       )}
 
+      {deckMode && <CaptureShield state={guard} lang={l} />}
+
       {/* ── lightbox ── */}
       <AnimatePresence>
         {lightbox && d.profiles[lightbox.slot]?.photos[lightbox.index] && (
@@ -784,8 +787,15 @@ export default function ShareView({ token }: { token: string }) {
               draggable={false}
               onClick={e => e.stopPropagation()}
               onContextMenu={e => e.preventDefault()}
-              className="max-h-[88vh] max-w-full select-none rounded-2xl"
+              className="max-h-[80vh] max-w-full select-none rounded-2xl"
+              style={{ WebkitTouchCallout: "none" }}
             />
+            <p className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-6 text-center text-[12.5px] leading-relaxed text-white/85">
+              <Heart className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
+              {l === "id"
+                ? "Khusus untuk Anda, mohon dijaga ya"
+                : "Shared with you in trust, please keep it between us"}
+            </p>
           </motion.div>
         )}
       </AnimatePresence>

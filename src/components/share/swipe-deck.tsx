@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import {
-  Briefcase, CalendarHeart, GraduationCap, Heart, Languages, Lock, MapPin, Mic, Ruler, RotateCcw, Sparkles, X, type LucideIcon,
+  Briefcase, CalendarHeart, GraduationCap, Heart, Languages, MapPin, Mic, Ruler, RotateCcw, Sparkles, X, type LucideIcon,
 } from "lucide-react";
 import { LONG_FORM_FIELDS, fieldLabel, type Lang } from "@/lib/share-display";
 import type { ProjectedProfile } from "@/lib/share-sections";
@@ -162,6 +162,17 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, onPlayAudio, note }
           </div>
         )}
 
+        {/* reaches every phone, including the ones whose screenshots we can't see */}
+        {photo && interactive && (
+          <p
+            className={`pointer-events-none absolute left-1/2 flex w-max max-w-[92%] -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm ${profile.photos.length > 1 ? "top-7" : "top-3"}`}
+            style={{ background: "rgba(20,12,18,0.34)" }}
+          >
+            <Heart className="h-3 w-3 shrink-0" />
+            {lang === "id" ? "Khusus untuk Anda, mohon dijaga ya" : "Shared with you in trust, please keep it between us"}
+          </p>
+        )}
+
         {/* name plate */}
         <div
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[72%]"
@@ -296,21 +307,10 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, onPlayAudio, note }
   );
 }
 
-/* ── capture deterrence ──
-   A web page cannot block OS screenshots. What it can do is hide content
-   whenever the page isn't the active window, refuse to print, and blank the
-   card the moment three fingers touch the screen: many Android phones
-   (Xiaomi, Oppo, Vivo, Realme, Samsung) take a screenshot with a
-   three-finger swipe, and the touches reach the page before the capture.
-   The power + volume button combo sends the page nothing, so it can't be
-   caught here. */
-
-export type CaptureKind = "printscreen" | "shortcut" | "print" | "gesture";
-
 /* ── the deck: fills whatever space its parent gives it ── */
 
 export function SwipeDeck({
-  profiles, index, lang, onDecide, onOpenPhoto, onPlayAudio, onUndo, canUndo, askQuestions, note, onCaptureAttempt,
+  profiles, index, lang, onDecide, onOpenPhoto, onPlayAudio, onUndo, canUndo, askQuestions, note,
 }: {
   profiles: ProjectedProfile[];
   index: number;
@@ -324,7 +324,6 @@ export function SwipeDeck({
   askQuestions: boolean;
   /** the team's opening note, shown on the first card */
   note?: string;
-  onCaptureAttempt?: (kind: CaptureKind) => void;
 }) {
   const reduceMotion = useReducedMotion();
   const [exit, setExit] = useState<Decision | null>(null);
@@ -340,58 +339,6 @@ export function SwipeDeck({
 
   const profile = profiles[index];
   const next = profiles[index + 1];
-
-  /* hide everything while the page isn't the active window */
-  const [shielded, setShielded] = useState(false);
-  const captureRef = useRef(onCaptureAttempt);
-  captureRef.current = onCaptureAttempt;
-
-  useEffect(() => {
-    const hide = () => setShielded(true);
-    const show = () => setShielded(false);
-    let lastFlash = 0;
-    const flash = (kind: CaptureKind, ms = 1600) => {
-      hide();
-      window.setTimeout(show, ms);
-      // one swipe fires many touch events; log it once
-      if (Date.now() - lastFlash > 3000) captureRef.current?.(kind);
-      lastFlash = Date.now();
-    };
-    const onTouch = (e: TouchEvent) => {
-      if (e.touches.length >= 3) flash("gesture", 2500);
-    };
-    const onVisibility = () => (document.visibilityState === "hidden" ? hide() : show());
-    const onKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && key === "p") {
-        e.preventDefault();
-        flash("print");
-      } else if (e.metaKey && e.shiftKey && ["3", "4", "5", "6", "s"].includes(key)) {
-        flash("shortcut");
-      }
-    };
-    // Windows only reports PrintScreen on key-up, after the capture was taken.
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "PrintScreen") flash("printscreen");
-    };
-
-    window.addEventListener("blur", hide);
-    window.addEventListener("focus", show);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("touchstart", onTouch, { passive: true, capture: true });
-    window.addEventListener("touchmove", onTouch, { passive: true, capture: true });
-    return () => {
-      window.removeEventListener("touchstart", onTouch, { capture: true });
-      window.removeEventListener("touchmove", onTouch, { capture: true });
-      window.removeEventListener("blur", hide);
-      window.removeEventListener("focus", show);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-    };
-  }, []);
 
   useEffect(() => {
     decided.current = false;
@@ -435,28 +382,6 @@ export function SwipeDeck({
 
   return (
     <div className="absolute inset-0 select-none" style={{ WebkitTouchCallout: "none" }} onContextMenu={e => e.preventDefault()}>
-      {/* printing or "save as PDF" produces a blank page */}
-      <style>{"@media print { html, body { display: none !important; } }"}</style>
-
-      {shielded && (
-        <div
-          className="absolute inset-0 z-50 flex flex-col items-center justify-center px-10 text-center"
-          style={{ background: "rgba(255,255,255,0.7)", backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)" }}
-        >
-          <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full" style={{ background: T.paperDeep }}>
-            <Lock className="h-5 w-5" style={{ color: T.rose }} />
-          </span>
-          <p className="text-[15px] font-bold" style={{ color: T.ink }}>
-            {lang === "id" ? "Konten disembunyikan" : "Content hidden"}
-          </p>
-          <p className="mt-1 max-w-[260px] text-[12.5px] leading-relaxed" style={{ color: T.muted }}>
-            {lang === "id"
-              ? "Profil ini rahasia dan hanya tampil saat halaman aktif."
-              : "This profile is confidential and only shows while the page is active."}
-          </p>
-        </div>
-      )}
-
       {/* the card fills the screen; the actions float over its foot */}
       <div className="absolute inset-x-0 top-0 mx-auto px-3 pt-2 sm:px-4" style={{ bottom: 10, maxWidth: 470 }}>
         <div className="relative h-full w-full">

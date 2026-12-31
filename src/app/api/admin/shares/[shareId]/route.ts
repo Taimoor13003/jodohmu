@@ -89,6 +89,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ shar
           seconds: v.engagement?.seconds ?? 0,
           stepSeconds: v.engagement?.stepSeconds ?? {},
           photoViews: v.engagement?.photoViews ?? 0,
+          lastPhotoAt: toIso(v.engagement?.lastPhotoAt),
           audioPlays: v.engagement?.audioPlays ?? 0,
         },
         answered: !!v.uid && answeredUids.has(v.uid),

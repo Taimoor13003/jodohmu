@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
         engagement: {
           seconds: FieldValue.increment(seconds),
           stepSeconds: { [key]: FieldValue.increment(seconds) },
-          ...(photo ? { photoViews: FieldValue.increment(1) } : {}),
+          ...(photo ? { photoViews: FieldValue.increment(1), lastPhotoAt: FieldValue.serverTimestamp() } : {}),
           ...(audio ? { audioPlays: FieldValue.increment(1) } : {}),
         },
       },
