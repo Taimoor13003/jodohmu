@@ -169,7 +169,7 @@ function CardFace({ profile, lang, interactive, onOpenPhoto, onPlayAudio, note }
             style={{ background: "rgba(20,12,18,0.34)" }}
           >
             <Heart className="h-3 w-3 shrink-0" />
-            {lang === "id" ? "Khusus untuk Anda, mohon dijaga ya" : "Shared with you in trust, please keep it between us"}
+            {lang === "id" ? "Perkenalan pribadi, khusus untuk Anda" : "A private introduction, just for you"}
           </p>
         )}
 

@@ -84,7 +84,8 @@ export function useCaptureGuard(active: boolean, onAttempt: (kind: CaptureKind) 
 }
 
 /** Covers the whole page, the enlarged photo included. */
-export function CaptureShield({ state, lang }: { state: GuardState; lang: Lang }) {
+export function CaptureShield({ state, lang, gender }: { state: GuardState; lang: Lang; gender?: unknown }) {
+  const whose = gender === "female" ? "her" : gender === "male" ? "his" : "their";
   const id = lang === "id";
   const caught = state === "capture";
   return (
@@ -102,7 +103,7 @@ export function CaptureShield({ state, lang }: { state: GuardState; lang: Lang }
           </span>
           <p className="text-[16px] font-bold" style={{ color: T.ink }}>
             {caught
-              ? id ? "Kita jaga di antara kita, ya" : "Let's keep this between us"
+              ? id ? "Terima kasih telah menjaga privasinya" : `Thank you for respecting ${whose} privacy`
               : id ? "Konten disembunyikan" : "Content hidden"}
           </p>
           <p className="mt-1 max-w-[280px] text-[13px] leading-relaxed" style={{ color: T.muted }}>
